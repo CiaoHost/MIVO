@@ -646,6 +646,42 @@ def inject_css(theme="light"):
             box-shadow: 0 6px 22px rgba(83,200,255,.38),
                         inset 0 0 0 1px rgba(160,240,255,.55) !important;
         }
+
+        /* Navigazione pillola fatta da zero: azzurrina che scorre */
+        .st-key-mivo_nav_main, .st-key-mivo_nav_auth {
+            background: var(--surface-glass); border: 1px solid var(--border);
+            border-radius: 20px; padding: 5px; box-shadow: var(--shadow);
+        }
+        .st-key-mivo_nav_main [data-testid="stHorizontalBlock"],
+        .st-key-mivo_nav_auth [data-testid="stHorizontalBlock"] { gap: 6px !important; }
+        .st-key-mivo_nav_main button, .st-key-mivo_nav_auth button {
+            border-radius: 15px !important; border: none !important;
+            outline: none !important; padding: 7px 12px !important;
+            font-weight: 700 !important; min-height: 0 !important;
+            transition: background .45s cubic-bezier(.2,.9,.3,1.2),
+                        color .3s ease, box-shadow .45s ease,
+                        transform .3s ease !important;
+        }
+        .st-key-mivo_nav_main button[kind="secondary"],
+        .st-key-mivo_nav_auth button[kind="secondary"] {
+            background: transparent !important; color: var(--muted) !important;
+            box-shadow: none !important;
+        }
+        .st-key-mivo_nav_main button[kind="primary"],
+        .st-key-mivo_nav_auth button[kind="primary"] {
+            background: radial-gradient(120% 160% at 50% 0%,
+                        rgba(125,240,255,.55), rgba(83,200,255,.28) 55%,
+                        rgba(83,200,255,.12)) !important;
+            color: var(--heading) !important;
+            box-shadow: 0 6px 22px rgba(83,200,255,.38),
+                        inset 0 0 0 1px rgba(160,240,255,.55) !important;
+            animation: mivoPillIn .45s cubic-bezier(.2,.9,.3,1.25) both;
+        }
+        .st-key-mivo_nav_main button:focus, .st-key-mivo_nav_auth button:focus,
+        .st-key-mivo_nav_main button:focus-visible,
+        .st-key-mivo_nav_auth button:focus-visible {
+            outline: none !important; border: none !important;
+        }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
@@ -1554,6 +1590,24 @@ if st.session_state.flash:
     st.success(st.session_state.flash)
     st.session_state.flash = None
 
+
+def pill_nav(container_key, labels, state_key):
+    """Barra pillola azzurrina: solo emoji + scritta, niente pallini."""
+    index = st.session_state.get(state_key, 0)
+    if index >= len(labels):
+        index = 0
+    with st.container(key=container_key):
+        cols = st.columns(len(labels))
+        for i, (col, label) in enumerate(zip(cols, labels)):
+            with col:
+                if st.button(label, key=f"{state_key}_{i}",
+                             type="primary" if i == index else "secondary",
+                             use_container_width=True):
+                    st.session_state[state_key] = i
+                    st.rerun()
+    return index
+
+
 # ----------------------------------------------------------------------
 # Accesso / registrazione
 # ----------------------------------------------------------------------
@@ -1577,10 +1631,7 @@ if not st.session_state.user:
         """)
 
     auth_labels = [t("login_tab"), t("register_tab")]
-    auth_choice = st.segmented_control(
-        "MIVO", auth_labels, default=auth_labels[0],
-        label_visibility="collapsed", key="auth_nav") or auth_labels[0]
-    if auth_labels.index(auth_choice) == 0:
+    if pill_nav("mivo_nav_auth", auth_labels, "auth_nav_index") == 0:
         with st.form("login_form"):
             email = st.text_input(t("email"), key="login_email",
                                   placeholder="tu@email.it")
@@ -1723,10 +1774,7 @@ nav_labels = [
     f"{t('tab_friends')}{f' ({len(incoming)})' if incoming else ''}",
     t("tab_profile"),
 ]
-nav_choice = st.segmented_control(
-    "MIVO", nav_labels, default=nav_labels[0],
-    label_visibility="collapsed", key="main_nav") or nav_labels[0]
-nav_index = nav_labels.index(nav_choice)
+nav_index = pill_nav("mivo_nav_main", nav_labels, "main_nav_index")
 
 # ----------------------------------------------------------------------
 # Scheda Chat
