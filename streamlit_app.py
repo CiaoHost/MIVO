@@ -609,6 +609,43 @@ def inject_css(theme="light"):
                         inset 0 0 0 1px rgba(160,240,255,.55) !important;
             animation: mivoPillIn .45s cubic-bezier(.2,.9,.3,1.25) both;
         }
+
+        /* Segmented control come la barra di prima, senza pallini */
+        [data-testid="stSegmentedControl"] > div {
+            display: flex !important; gap: 6px !important; width: 100% !important;
+            background: var(--surface-glass) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: 20px !important; padding: 4px !important;
+            box-shadow: var(--shadow) !important;
+        }
+        button[data-testid^="stBaseButton-segmented_control"] {
+            flex: 1 1 0 !important; border-radius: 15px !important;
+            border: none !important; outline: none !important;
+            padding: 7px 12px !important; font-weight: 700 !important;
+            color: var(--muted) !important; background: transparent !important;
+            box-shadow: none !important;
+            transition: background .45s cubic-bezier(.2,.9,.3,1.2),
+                        color .3s ease, box-shadow .45s ease !important;
+        }
+        button[data-testid="stBaseButton-segmented_controlActive"] {
+            background: radial-gradient(120% 160% at 50% 0%,
+                        rgba(125,240,255,.55), rgba(83,200,255,.28) 55%,
+                        rgba(83,200,255,.12)) !important;
+            color: var(--heading) !important;
+            box-shadow: 0 6px 22px rgba(83,200,255,.38),
+                        inset 0 0 0 1px rgba(160,240,255,.55) !important;
+            animation: mivoPillIn .45s cubic-bezier(.2,.9,.3,1.25) both;
+        }
+        button[data-testid^="stBaseButton-segmented_control"]:focus,
+        button[data-testid^="stBaseButton-segmented_control"]:focus-visible {
+            outline: none !important; border: none !important;
+            box-shadow: none !important;
+        }
+        button[data-testid="stBaseButton-segmented_controlActive"]:focus,
+        button[data-testid="stBaseButton-segmented_controlActive"]:focus-visible {
+            box-shadow: 0 6px 22px rgba(83,200,255,.38),
+                        inset 0 0 0 1px rgba(160,240,255,.55) !important;
+        }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
