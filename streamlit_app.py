@@ -525,6 +525,42 @@ def inject_css(theme="light"):
             [data-testid="stTabs"] [data-baseweb="tab"] { padding: 6px 20px !important; }
             [data-testid="stRadio"] label { padding: 6px 6px; }
         }
+
+        /* Accedi / Registrati: stessa pillola stretta e lunga */
+        [data-testid="stTabs"] button[role="tab"] {
+            border-radius: 15px !important; padding: 6px 34px !important;
+            height: auto !important; min-height: 0 !important;
+            transition: background .45s cubic-bezier(.2,.9,.3,1.2),
+                        box-shadow .45s ease, transform .3s ease !important;
+        }
+        [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+            background: radial-gradient(120% 160% at 50% 0%,
+                        rgba(125,240,255,.55), rgba(83,200,255,.28) 55%,
+                        rgba(83,200,255,.12)) !important;
+            color: var(--heading) !important;
+            box-shadow: 0 6px 22px rgba(83,200,255,.38),
+                        inset 0 0 0 1px rgba(160,240,255,.55) !important;
+            animation: mivoPillIn .45s cubic-bezier(.2,.9,.3,1.25) both;
+        }
+        @media (max-width: 700px) {
+            [data-testid="stTabs"] button[role="tab"] { padding: 6px 22px !important; }
+        }
+
+        /* niente pallino/linea rossa sotto le schede */
+        [data-baseweb="tab-highlight"], [data-baseweb="tab-border"],
+        [data-testid="stTabs"] [data-baseweb="tab-highlight"],
+        [data-testid="stTabs"] [data-baseweb="tab-border"] {
+            display: none !important; background: transparent !important;
+            height: 0 !important; opacity: 0 !important;
+        }
+        [data-testid="stTabs"] button[role="tab"]::after,
+        [data-testid="stTabs"] button[role="tab"]::before {
+            display: none !important; content: none !important;
+        }
+        [data-testid="stTabs"] button[role="tab"]:focus,
+        [data-testid="stTabs"] button[role="tab"]:focus-visible {
+            outline: none !important;
+        }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
