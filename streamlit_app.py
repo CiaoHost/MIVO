@@ -1288,7 +1288,7 @@ class MivoDB:
 
 
 @st.cache_resource
-def get_db(_version=8):
+def get_db(_version=9):
     # _version va alzata quando MivoDB guadagna nuovi metodi, altrimenti
     # Streamlit Cloud puo' riusare l'oggetto vecchio in cache
     return MivoDB()
@@ -1665,7 +1665,7 @@ for key, default in [("user", None), ("show_guide", False),
 
 inject_css(st.session_state.theme)
 try:
-    db = get_db(8)
+    db = get_db(9)
 except Exception:
     st.error(t("db_error"))
     st.stop()
