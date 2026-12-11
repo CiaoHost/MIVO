@@ -44,7 +44,7 @@ import streamlit as st
 
 MAX_FILE_SIZE = 50 * 1024 * 1024
 MAX_MESSAGES = 200
-PRESENCE_TIMEOUT = 30
+PRESENCE_TIMEOUT = 20
 REFRESH_SECONDS = 2
 MAX_LOGIN_ATTEMPTS = 5
 LOCKOUT_SECONDS = 30
@@ -573,6 +573,15 @@ def inject_css(theme="light"):
             display: none !important; width: 0 !important; height: 0 !important;
             opacity: 0 !important; visibility: hidden !important;
         }
+
+        /* via i cerchietti radio: solo scritta con emoji */
+        [data-testid="stRadio"] label > div:has(input),
+        [data-testid="stRadio"] label > div:has(svg) {
+            display: none !important; width: 0 !important; height: 0 !important;
+            margin: 0 !important; padding: 0 !important;
+            opacity: 0 !important; visibility: hidden !important;
+        }
+        [data-testid="stRadio"] label { gap: 0 !important; }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
@@ -951,6 +960,9 @@ class MivoDB:
         # l'app del destinatario e' attiva: messaggi consegnati (doppia spunta)
         self._run("UPDATE messages SET delivered_at = ? WHERE recipient_id = ? "
                   "AND delivered_at IS NULL", (now, user_id))
+
+    def set_offline(self, user_id):
+        self._run("UPDATE users SET last_seen = 0 WHERE id = ?", (user_id,))
 
     def set_avatar(self, user_id, data, mime):
         self._run("UPDATE users SET avatar = ?, avatar_mime = ? WHERE id = ?",
@@ -1595,9 +1607,18 @@ if not st.session_state.user:
 # Utente collegato
 # ----------------------------------------------------------------------
 me = st.session_state.user
-if time.time() - st.session_state.last_heartbeat > 10:
+if time.time() - st.session_state.last_heartbeat > 5:
     db.heartbeat(me["id"])
     st.session_state.last_heartbeat = time.time()
+
+
+@st.fragment(run_every=5)
+def presence_heartbeat():
+    db.heartbeat(me["id"])
+    st.session_state.last_heartbeat = time.time()
+
+
+presence_heartbeat()
 
 col_title, col_photo, col_leave = st.columns([6, 1, 1], vertical_alignment="center")
 with col_title:
