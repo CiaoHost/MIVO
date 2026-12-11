@@ -58,7 +58,7 @@ _LAZY_DOWNLOAD = _ST_VERSION >= (1, 45)
 LOGO_PATH = BASE_DIR / "logo_mivo.png"
 st.set_page_config(page_title="MIVO",
                    page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "💬",
-                   layout="wide", initial_sidebar_state="collapsed")
+                   layout="wide", initial_sidebar_state="expanded")
 
 
 @st.cache_data(show_spinner=False)
@@ -113,9 +113,7 @@ def inject_css(theme="light"):
         html, body, [class*="css"] { font-family: 'Inter', system-ui, sans-serif; }
         [data-testid="stHeader"], [data-testid="stToolbar"],
         [data-testid="stDecoration"], footer,
-        [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"] {
-            display: none !important;
-        }
+        [data-testid="stSidebarCollapsedControl"] { color: var(--heading); }
         .stApp { background: var(--app-bg); background-size: 160% 160%;
                  animation: mivoBg 16s ease-in-out infinite alternate; color: var(--text); }
         .block-container { max-width: 880px; padding-top: 1.1rem; padding-bottom: 5rem; }
@@ -731,6 +729,147 @@ def inject_css(theme="light"):
             border: 1px solid rgba(140,220,255,.45); color: var(--heading);
             border-radius: 999px; padding: 7px 14px; font-weight: 700;
             font-size: 14px; }
+
+        /* ===== GUI RIVOLUZIONATA: vetro, luce, ordine ===== */
+        .stApp {
+            background:
+              radial-gradient(1100px 600px at 8% -12%, rgba(47,123,255,.42), transparent 60%),
+              radial-gradient(950px 580px at 105% -6%, rgba(168,85,247,.36), transparent 55%),
+              radial-gradient(760px 520px at 50% 118%, rgba(0,220,200,.20), transparent 60%),
+              linear-gradient(180deg, #0a1024 0%, #060a18 55%, #04060e 100%) !important;
+            background-size: 180% 180% !important;
+        }
+        .block-container { max-width: 940px !important;
+            padding-top: 1.4rem !important; }
+        .mivo-topbar {
+            background: linear-gradient(120deg, rgba(47,123,255,.20),
+                        rgba(123,92,255,.16) 55%, rgba(0,220,200,.12)),
+                        var(--surface-glass) !important;
+            border: 1px solid rgba(140,200,255,.35) !important;
+            border-radius: 26px !important; padding: 16px 20px !important;
+            box-shadow: 0 22px 50px rgba(0,0,0,.55),
+                        inset 0 1px 0 rgba(255,255,255,.08) !important;
+            backdrop-filter: blur(16px) !important; }
+        .mivo-topbar .name {
+            font-size: 27px !important; letter-spacing: .22em !important;
+            background: linear-gradient(90deg,#7dd8ff,#b79cff,#5ff2d6);
+            -webkit-background-clip: text; background-clip: text;
+            color: transparent !important; }
+        .mivo-title { font-size: 68px !important;
+            background: linear-gradient(90deg,#2f7bff,#a855f7,#00dcc8,#2f7bff) !important;
+            background-size: 240% 100% !important;
+            -webkit-background-clip: text !important;
+            background-clip: text !important; color: transparent !important;
+            animation: mivoShine 6s linear infinite; }
+        @keyframes mivoShine { to { background-position: 240% 0; } }
+        .mivo-logo { width: 96px !important; height: 96px !important;
+            border-radius: 30px !important; font-size: 50px !important;
+            background: linear-gradient(135deg,#2f7bff,#a855f7 60%,#00dcc8) !important;
+            box-shadow: 0 24px 54px rgba(90,110,255,.5) !important;
+            animation: mivoFloat 4s ease-in-out infinite; }
+        @keyframes mivoFloat { 0%,100% { transform: rotate(-4deg) translateY(0); }
+            50% { transform: rotate(-4deg) translateY(-9px); } }
+        .stButton button[kind="primary"], .stDownloadButton button {
+            background: linear-gradient(90deg,#2f7bff,#7b5cff 60%,#00c8b8) !important;
+            color: #fff !important; border: none !important;
+            box-shadow: 0 12px 30px rgba(80,110,255,.42) !important; }
+        .stButton button[kind="secondary"] {
+            background: rgba(22,30,56,.82) !important;
+            border: 1px solid rgba(130,180,255,.28) !important;
+            color: var(--text) !important;
+            box-shadow: 0 8px 22px rgba(0,0,0,.35) !important; }
+        .stButton button:hover { transform: translateY(-2px) !important;
+            filter: brightness(1.12); }
+        .stTextInput input, .stTextArea textarea,
+        .stSelectbox div[data-baseweb="select"] > div {
+            background: rgba(13,19,38,.92) !important;
+            border: 1px solid rgba(130,180,255,.30) !important;
+            border-radius: 16px !important; padding: 12px 16px !important;
+            box-shadow: inset 0 2px 10px rgba(0,0,0,.35) !important; }
+        .stTextInput input:focus, .stTextArea textarea:focus {
+            border-color: rgba(125,220,255,.85) !important;
+            box-shadow: 0 0 0 3px rgba(83,200,255,.22) !important; }
+        .mivo-bubble { border-radius: 22px !important;
+            padding: 12px 16px 9px !important; font-size: 16px !important;
+            box-shadow: 0 10px 26px rgba(0,0,0,.4) !important; }
+        .mivo-row.mine .mivo-bubble {
+            background: linear-gradient(135deg,#2f7bff,#7b5cff 65%,#a855f7) !important;
+            border-bottom-right-radius: 7px !important; }
+        .mivo-row.theirs .mivo-bubble {
+            background: linear-gradient(160deg,#1c2747,#141c34) !important;
+            border: 1px solid rgba(130,180,255,.20) !important;
+            border-bottom-left-radius: 7px !important; }
+        .mivo-section, .wardrobe-card, [data-testid="stExpander"],
+        .mivo-invite, .mivo-empty {
+            background: linear-gradient(160deg, rgba(30,42,78,.88),
+                        rgba(16,22,44,.92)) !important;
+            border: 1px solid rgba(130,180,255,.26) !important;
+            border-radius: 24px !important;
+            box-shadow: 0 20px 46px rgba(0,0,0,.5),
+                        inset 0 1px 0 rgba(255,255,255,.06) !important;
+            backdrop-filter: blur(14px) !important; }
+        .st-key-mivo_nav_main, .st-key-mivo_nav_auth {
+            background: rgba(15,21,42,.9) !important;
+            border: 1px solid rgba(130,180,255,.30) !important;
+            border-radius: 24px !important; padding: 6px !important;
+            box-shadow: 0 18px 42px rgba(0,0,0,.5) !important; }
+        h1, h2, h3, h4 { color: var(--heading) !important;
+            letter-spacing: .01em; }
+        [data-testid="stAlert"] { border-radius: 18px !important;
+            border: 1px solid rgba(130,180,255,.3) !important; }
+        [data-testid="stSlider"] [role="slider"] {
+            background: #53c8ff !important;
+            box-shadow: 0 0 0 5px rgba(83,200,255,.25) !important; }
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-thumb { background: linear-gradient(#2f7bff,#a855f7);
+            border-radius: 999px; }
+        ::-webkit-scrollbar-track { background: rgba(10,15,35,.6); }
+
+        /* ===== GUI NUOVA DA CAPO: sidebar, pillole, vetro ===== */
+        [data-testid="stSidebar"] {
+            background: linear-gradient(180deg, rgba(24,34,68,.96),
+                        rgba(10,15,34,.98)) !important;
+            border-right: 1px solid rgba(130,180,255,.30) !important;
+            box-shadow: 24px 0 60px rgba(0,0,0,.45) !important;
+            min-width: 270px !important; max-width: 300px !important; }
+        [data-testid="stSidebar"] * { color: var(--text); }
+        [data-testid="stSidebar"] .block-container,
+        [data-testid="stSidebar"] > div:first-child {
+            padding: 1.4rem 1.1rem !important; }
+        .mivo-side-title { text-align: center; font-size: 38px;
+            font-weight: 900; letter-spacing: .3em; margin: 6px 0 14px;
+            background: linear-gradient(90deg,#7dd8ff,#b79cff,#5ff2d6);
+            -webkit-background-clip: text; background-clip: text;
+            color: transparent; }
+        .mivo-side-user { text-align: center; font-weight: 800;
+            font-size: 18px; color: var(--heading); margin: 10px 0 18px; }
+        .mivo-side-user .sub { font-weight: 500; font-size: 12.5px;
+            color: var(--muted); margin-top: 2px; }
+        .mivo-profile-photo { width: 72px !important; height: 72px !important;
+            border-radius: 50% !important; object-fit: cover;
+            border: 3px solid rgba(125,220,255,.7) !important;
+            box-shadow: 0 0 0 5px rgba(83,200,255,.18),
+                        0 16px 36px rgba(0,0,0,.5) !important; }
+        .st-key-mivo_nav_main { background: transparent !important;
+            border: none !important; box-shadow: none !important;
+            padding: 0 !important; }
+        .st-key-mivo_nav_main button {
+            border-radius: 999px !important; min-height: 52px !important;
+            font-size: 16px !important; margin: 4px 0 !important;
+            text-align: left !important; padding-left: 22px !important; }
+        .st-key-mivo_nav_main button[kind="secondary"] {
+            background: rgba(255,255,255,.04) !important;
+            border: 1px solid rgba(130,180,255,.16) !important; }
+        .stButton button, .stDownloadButton button {
+            border-radius: 999px !important; }
+        .stTextInput input, .stSelectbox div[data-baseweb="select"] > div {
+            border-radius: 999px !important; }
+        .stTextArea textarea { border-radius: 22px !important; }
+        .block-container { max-width: 1080px !important; }
+        @media (max-width: 760px) {
+            [data-testid="stSidebar"] { min-width: 230px !important; }
+            .mivo-side-title { font-size: 30px; }
+        }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
@@ -1699,20 +1838,28 @@ if st.session_state.get("recovery_notice"):
         st.rerun()
 
 
-def pill_nav(container_key, labels, state_key):
+def pill_nav(container_key, labels, state_key, vertical=False):
     """Barra pillola azzurrina: solo emoji + scritta, niente pallini."""
     index = st.session_state.get(state_key, 0)
     if index >= len(labels):
         index = 0
     with st.container(key=container_key):
-        cols = st.columns(len(labels))
-        for i, (col, label) in enumerate(zip(cols, labels)):
-            with col:
+        if vertical:
+            for i, label in enumerate(labels):
                 if st.button(label, key=f"{state_key}_{i}",
                              type="primary" if i == index else "secondary",
                              use_container_width=True):
                     st.session_state[state_key] = i
                     st.rerun()
+        else:
+            cols = st.columns(len(labels))
+            for i, (col, label) in enumerate(zip(cols, labels)):
+                with col:
+                    if st.button(label, key=f"{state_key}_{i}",
+                                 type="primary" if i == index else "secondary",
+                                 use_container_width=True):
+                        st.session_state[state_key] = i
+                        st.rerun()
     return index
 
 
@@ -1831,34 +1978,6 @@ def presence_heartbeat():
 
 presence_heartbeat()
 
-col_title, col_photo, col_leave = st.columns([6, 1, 1], vertical_alignment="center")
-with col_title:
-    md_html(
-        f"""
-        <div class="mivo-topbar">
-          {f'<img class="mivo-mark-img" src="{logo_data_uri()}" alt="MIVO">' if logo_data_uri() else '<div class="mark">M</div>'}
-          <div>
-            <div class="name">MIVO</div>
-            <div class="sub">{esc(me['username'])} · {esc(me['email'])}</div>
-          </div>
-        </div>
-        """)
-with col_photo:
-    my_uri = avatar_uri(me)
-    if my_uri:
-        md_html(f'<div class="mivo-profile-photo-wrap">'
-                f'<img class="mivo-profile-photo" src="{my_uri}" alt=""></div>')
-    else:
-        md_html(f'<div class="mivo-profile-photo-wrap"><div class="mivo-avatar" '
-                f'style="width:52px;height:52px">'
-                f'{esc(me["username"][:1].upper())}</div></div>')
-with col_leave:
-    if st.button(t("logout"), key="logout_button", use_container_width=True):
-        st.session_state.user = None
-        st.session_state.selected_friend_id = None
-        st.rerun()
-
-
 friends = db.friends(me["id"])
 incoming = db.pending_incoming(me["id"])
 outgoing = db.pending_outgoing(me["id"])
@@ -1870,7 +1989,31 @@ nav_labels = [
     "👕 Armadio",
     t("tab_profile"),
 ]
-nav_index = pill_nav("mivo_nav_main", nav_labels, "main_nav_index")
+with st.sidebar:
+    logo_uri = logo_data_uri()
+    if logo_uri:
+        md_html(f'<div style="text-align:center">'
+                f'<img class="mivo-logo-img" src="{logo_uri}" alt="MIVO"></div>')
+    md_html('<div class="mivo-side-title">MIVO</div>')
+    my_uri = avatar_uri(me)
+    if my_uri:
+        md_html(f'<div style="text-align:center">'
+                f'<img class="mivo-profile-photo" src="{my_uri}" alt=""></div>')
+    else:
+        md_html(f'<div style="text-align:center"><div class="mivo-avatar" '
+                f'style="width:64px;height:64px;margin:0 auto">'
+                f'{esc(me["username"][:1].upper())}</div></div>')
+    md_html(f'<div class="mivo-side-user">{esc(me["username"])}'
+            f'<div class="sub">{esc(me["email"])}</div>'
+            f'<div class="sub">🟢 Online</div></div>')
+    nav_index = pill_nav("mivo_nav_main", nav_labels, "main_nav_index",
+                         vertical=True)
+    st.divider()
+    if st.button(t("logout"), key="logout_button", use_container_width=True):
+        db.set_offline(me["id"]) if hasattr(db, "set_offline") else None
+        st.session_state.user = None
+        st.session_state.selected_friend_id = None
+        st.rerun()
 
 # ----------------------------------------------------------------------
 # Scheda Chat
