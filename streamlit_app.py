@@ -1245,6 +1245,9 @@ TEXTS = {
         "register_button": "Crea il mio account",
         "passwords_differ": "Le due password non coincidono.",
         "welcome": "Benvenuto su MIVO, {name}! Il tuo codice di recupero è {code} — salvalo in un posto sicuro: serve se dimentichi la password e non te lo mostrerò più.",
+        "recovery_title": "NON DIMENTICARE QUESTO CODICE!",
+        "recovery_warn": "È il tuo codice di recupero: se dimentichi la password, è l'UNICO modo per cambiarla e rientrare nel tuo account. Senza questo codice non potrai più recuperare l'account. Te lo mostro una sola volta: fai uno screenshot o scrivilo in un posto sicuro, subito.",
+        "recovery_saved": "✅ Ho salvato il codice, ho capito",
         "guide_open": "👥 Come aggiungere un amico", "guide_close": "✖ Chiudi la guida",
         "add_friend": "👥 Aggiungi un amico",
         "guide_title": "👥 Come aggiungere un amico",
@@ -1354,6 +1357,9 @@ TEXTS = {
         "register_button": "Create my account",
         "passwords_differ": "The two passwords don't match.",
         "welcome": "Welcome to MIVO, {name}! Your recovery code is {code} — save it somewhere safe: you need it if you forget your password and I won't show it again.",
+        "recovery_title": "DON'T FORGET THIS CODE!",
+        "recovery_warn": "This is your recovery code: if you forget your password, it is the ONLY way to change it and get back into your account. Without this code you can never recover your account. I show it only once: take a screenshot or write it somewhere safe, right now.",
+        "recovery_saved": "✅ I saved the code, I understand",
         "guide_open": "👥 How to add a friend", "guide_close": "✖ Close guide",
         "add_friend": "👥 Add a friend",
         "guide_title": "👥 How to add a friend",
@@ -1590,6 +1596,30 @@ if st.session_state.flash:
     st.success(st.session_state.flash)
     st.session_state.flash = None
 
+if st.session_state.get("recovery_notice"):
+    _code = st.session_state.recovery_notice
+    md_html(f"""
+    <div style="border:3px solid #ffb020;border-radius:20px;padding:22px 18px;
+                background:linear-gradient(160deg,rgba(255,176,32,.22),
+                rgba(255,90,0,.12));text-align:center;margin:10px 0 16px;
+                box-shadow:0 10px 34px rgba(255,150,0,.35)">
+      <div style="font-size:64px;line-height:1">⚠️</div>
+      <div style="font-size:26px;font-weight:900;letter-spacing:.5px;
+                  color:var(--heading);margin:8px 0">{t("recovery_title")}</div>
+      <div style="font-size:34px;font-weight:900;letter-spacing:3px;
+                  font-family:monospace;color:var(--heading);
+                  background:rgba(0,0,0,.28);border:2px dashed #ffb020;
+                  border-radius:14px;padding:12px 8px;margin:12px auto;
+                  max-width:520px">{esc(_code)}</div>
+      <div style="font-size:16px;line-height:1.55;color:var(--text);
+                  max-width:640px;margin:0 auto">{t("recovery_warn")}</div>
+    </div>
+    """)
+    if st.button(t("recovery_saved"), type="primary",
+                 key="recovery_saved_button", use_container_width=True):
+        st.session_state.recovery_notice = None
+        st.rerun()
+
 
 def pill_nav(container_key, labels, state_key):
     """Barra pillola azzurrina: solo emoji + scritta, niente pallini."""
@@ -1683,7 +1713,8 @@ if not st.session_state.user:
             if reset_submitted:
                 ok, result = db.reset_password(r_email, r_code, r_new)
                 if ok:
-                    st.success(t("reset_done", code=result))
+                    st.session_state.recovery_notice = result
+                    st.rerun()
                 else:
                     st.error(err_text(result))
 
@@ -1713,8 +1744,7 @@ if not st.session_state.user:
                     st.error(err_text(result))
                 else:
                     st.session_state.user = user
-                    st.session_state.flash = t(
-                        "welcome", name=user["username"], code=result)
+                    st.session_state.recovery_notice = result
                     st.rerun()
 
     st.stop()
