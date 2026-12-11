@@ -582,6 +582,33 @@ def inject_css(theme="light"):
             opacity: 0 !important; visibility: hidden !important;
         }
         [data-testid="stRadio"] label { gap: 0 !important; }
+
+        /* Navigazione segmentata: pillola azzurrina, niente cerchietti */
+        [data-testid="stSegmentedControl"] {
+            background: var(--surface-glass); border: 1px solid var(--border);
+            border-radius: 20px; padding: 4px; box-shadow: var(--shadow);
+            width: 100%;
+        }
+        [data-testid="stSegmentedControl"] > div {
+            display: flex !important; gap: 6px; width: 100%;
+        }
+        [data-testid="stSegmentedControl"] button {
+            flex: 1 1 0; border-radius: 15px !important; border: none !important;
+            padding: 6px 12px !important; font-weight: 700 !important;
+            color: var(--muted) !important; background: transparent !important;
+            transition: background .45s cubic-bezier(.2,.9,.3,1.2),
+                        color .3s ease, box-shadow .45s ease !important;
+        }
+        [data-testid="stSegmentedControl"] button[aria-checked="true"],
+        [data-testid="stSegmentedControl"] button[data-selected="true"] {
+            background: radial-gradient(120% 160% at 50% 0%,
+                        rgba(125,240,255,.55), rgba(83,200,255,.28) 55%,
+                        rgba(83,200,255,.12)) !important;
+            color: var(--heading) !important;
+            box-shadow: 0 6px 22px rgba(83,200,255,.38),
+                        inset 0 0 0 1px rgba(160,240,255,.55) !important;
+            animation: mivoPillIn .45s cubic-bezier(.2,.9,.3,1.25) both;
+        }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
@@ -1513,8 +1540,9 @@ if not st.session_state.user:
         """)
 
     auth_labels = [t("login_tab"), t("register_tab")]
-    auth_choice = st.radio("MIVO", auth_labels, horizontal=True,
-                           label_visibility="collapsed", key="auth_nav")
+    auth_choice = st.segmented_control(
+        "MIVO", auth_labels, default=auth_labels[0],
+        label_visibility="collapsed", key="auth_nav") or auth_labels[0]
     if auth_labels.index(auth_choice) == 0:
         with st.form("login_form"):
             email = st.text_input(t("email"), key="login_email",
@@ -1658,8 +1686,9 @@ nav_labels = [
     f"{t('tab_friends')}{f' ({len(incoming)})' if incoming else ''}",
     t("tab_profile"),
 ]
-nav_choice = st.radio("MIVO", nav_labels, horizontal=True,
-                      label_visibility="collapsed", key="main_nav")
+nav_choice = st.segmented_control(
+    "MIVO", nav_labels, default=nav_labels[0],
+    label_visibility="collapsed", key="main_nav") or nav_labels[0]
 nav_index = nav_labels.index(nav_choice)
 
 # ----------------------------------------------------------------------
