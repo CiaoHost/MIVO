@@ -414,6 +414,31 @@ def inject_css(theme="light"):
             border: 2px solid rgba(0,199,160,.55); }
         .mivo-msg-avatar img { width: 100%; height: 100%; object-fit: cover; }
         .mivo-row { gap: 8px; align-items: flex-end; }
+
+        /* ---------- Rifinitura finale ---------- */
+        .block-container { padding-top: .8rem; }
+        [data-testid="stVerticalBlock"] { gap: .65rem; }
+        [data-testid="stTabs"] { margin-top: .35rem; }
+        [data-testid="stTabs"] [data-baseweb="tab-list"] { width: 100%; }
+        [data-testid="stTabs"] [data-baseweb="tab"] { flex: 1; justify-content: center; }
+        .mivo-topbar { padding: 10px 16px; margin-bottom: .2rem; }
+        .mivo-hero { padding-bottom: .2rem; }
+        .mivo-features { margin-top: 10px; }
+        [data-testid="stExpander"] { border-radius: 16px !important; overflow: hidden; }
+        [data-testid="stChatInput"] { border-radius: 18px !important; }
+        .stButton > button, [data-testid="stFormSubmitButton"] > button,
+        [data-testid="stDownloadButton"] > button { border-radius: 14px !important; }
+        img { border-radius: 16px; }
+        @media (max-width: 700px) {
+            .mivo-topbar { padding: 8px 12px; }
+            .mivo-topbar .name { font-size: 17px; }
+            [data-testid="stForm"] { padding: 16px !important; }
+            .mivo-feature { font-size: 12px; padding: 5px 10px; }
+            [data-testid="stTabs"] [data-baseweb="tab"] { font-size: 13px; padding: 7px 4px; }
+        }
+        @media (min-width: 701px) {
+            [data-testid="stForm"] { padding: 26px 30px !important; }
+        }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
@@ -466,6 +491,7 @@ class MivoDB:
         self.is_postgres = self.url.startswith(("postgres://", "postgresql://"))
         self.lock = threading.Lock()
         self._init_schema()
+        self._seed_test_accounts()
 
     # --- connessione / esecuzione ---
     def _connect(self):
@@ -572,6 +598,62 @@ class MivoDB:
                 self._run(f"ALTER TABLE {table} ADD COLUMN {column} {coltype}")
             except Exception:
                 pass
+
+    def _seed_test_accounts(self):
+        """Account di test permanenti admin1/admin2, gia' amici.
+        Ricreati a ogni avvio: sopravvivono anche se il database
+        integrato si azzera. Accesso senza password dai pulsanti
+        nella schermata di login (solo per test)."""
+        now = time.time()
+        for username in ("admin1", "admin2"):
+            if not self._run("SELECT id FROM users WHERE id = ?",
+                             (username,), "one"):
+                try:
+                    self._run(
+                        "INSERT INTO users (id, email, username, password_hash, "
+                        "recovery_hash, created_at, last_seen, language, theme) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, 'it', 'dark')",
+                        (username, f"{username}@mivo.test", username,
+                         hash_secret(secrets.token_hex(16)),
+                         hash_secret(secrets.token_hex(16)), now, now))
+                except Exception:
+                    pass
+        rel = self.relationship("admin1", "admin2")
+        if not rel:
+            try:
+                self._run(
+                    "INSERT INTO friendships (id, requester_id, addressee_id, "
+                    "status, created_at) VALUES (?, 'admin1', 'admin2', "
+                    "'accepted', ?)", ("test-admin-friendship", now))
+            except Exception:
+                pass
+        elif rel["status"] != "accepted":
+            self._run("UPDATE friendships SET status = 'accepted' WHERE id = ?",
+                      (rel["id"],))
+
+    def get_user(self, user_id):
+        row = self._run(
+            "SELECT id, email, username, last_seen, avatar, avatar_mime "
+            "FROM users WHERE id = ?", (user_id,), "one")
+        if row and row.get("avatar"):
+            row["avatar"] = bytes(row["avatar"])
+        return row
+
+    def test_login(self, username):
+        if username not in ("admin1", "admin2"):
+            return None
+        row = self._run(
+            "SELECT id, email, username, language, theme, avatar, avatar_mime "
+            "FROM users WHERE id = ?", (username,), "one")
+        if not row:
+            return None
+        self.heartbeat(row["id"])
+        return {"id": row["id"], "email": row["email"],
+                "username": row["username"],
+                "language": row.get("language") or "it",
+                "theme": row.get("theme") or "dark",
+                "avatar": bytes(row["avatar"]) if row.get("avatar") else None,
+                "avatar_mime": row.get("avatar_mime")}
 
     # --- account ---
     def register(self, email, username, password, language='it', theme='dark'):
@@ -812,7 +894,7 @@ class MivoDB:
 
 
 @st.cache_resource
-def get_db(_version=4):
+def get_db(_version=6):
     # _version va alzata quando MivoDB guadagna nuovi metodi, altrimenti
     # Streamlit Cloud puo' riusare l'oggetto vecchio in cache
     return MivoDB()
@@ -905,6 +987,7 @@ TEXTS = {
         "voice_message": "🎙️ Messaggio vocale",
         "record_voice": "Registra un messaggio vocale",
         "send_voice": "Invia messaggio vocale",
+        "test_accounts": "🧪 Account di test permanenti (senza password, già amici tra loro)",
         "change_password": "Cambia password",
         "current_password": "Password attuale",
         "repeat_new_password": "Ripeti la nuova password",
@@ -1013,6 +1096,7 @@ TEXTS = {
         "voice_message": "🎙️ Voice message",
         "record_voice": "Record a voice message",
         "send_voice": "Send voice message",
+        "test_accounts": "🧪 Permanent test accounts (no password, already friends)",
         "change_password": "Change password",
         "current_password": "Current password",
         "repeat_new_password": "Repeat new password",
@@ -1181,7 +1265,7 @@ for key, default in [("user", None), ("show_guide", False),
 
 inject_css(st.session_state.theme)
 try:
-    db = get_db(4)
+    db = get_db(6)
 except Exception:
     st.error(t("db_error"))
     st.stop()
@@ -1211,8 +1295,6 @@ if not st.session_state.user:
           </div>
         </div>
         """)
-    if not db.is_postgres:
-        st.success(t("local_mode"))
 
     tab_login, tab_register = st.tabs([t("login_tab"), t("register_tab")])
     with tab_login:
@@ -1243,6 +1325,18 @@ if not st.session_state.user:
                         st.error(t("wrong_login_lock"))
                     else:
                         st.error(t("wrong_login"))
+        st.caption(t("test_accounts"))
+        col_a1, col_a2 = st.columns(2)
+        for col, admin in ((col_a1, "admin1"), (col_a2, "admin2")):
+            with col:
+                if st.button(f"🧪 {admin}", key=f"test_login_{admin}",
+                             use_container_width=True):
+                    user = db.test_login(admin)
+                    if user:
+                        st.session_state.user = user
+                        st.session_state.language = user["language"]
+                        st.session_state.theme = user["theme"]
+                        st.rerun()
         with st.expander(t("forgot")):
             with st.form("reset_form"):
                 r_email = st.text_input(t("your_email"), key="reset_email")
@@ -1326,12 +1420,6 @@ with col_leave:
         st.session_state.selected_friend_id = None
         st.rerun()
 
-if st.button(t("guide_close") if st.session_state.show_guide else t("add_friend"),
-             key="guide_button", type="primary", use_container_width=True):
-    st.session_state.show_guide = not st.session_state.show_guide
-    st.rerun()
-if st.session_state.show_guide:
-    render_guide()
 
 friends = db.friends(me["id"])
 incoming = db.pending_incoming(me["id"])
@@ -1376,6 +1464,9 @@ with tab_chat:
                 db.heartbeat(me["id"])
                 st.session_state.last_heartbeat = time.time()
             db.mark_read(me["id"], selected_id)
+            fresh_friend = db.get_user(selected_id)
+            if fresh_friend:
+                friend.update(fresh_friend)
             messages = db.conversation(me["id"], selected_id)
             friend_replied_at = max(
                 (m["created_at"] for m in messages
@@ -1476,9 +1567,7 @@ with tab_chat:
                         st.session_state.uploader_counter += 1
                         st.rerun()
                 st.caption(t("big_file_hint"))
-
-        if hasattr(st, "audio_input"):
-            with st.expander(t("voice_message")):
+            if hasattr(st, "audio_input"):
                 voice = st.audio_input(t("record_voice"), key="voice_input")
                 if voice is not None and st.button(
                         t("send_voice"), type="primary", key="send_voice_button",
@@ -1492,6 +1581,7 @@ with tab_chat:
                         st.error(err_text(error))
                     else:
                         st.rerun()
+
 
         if prompt := st.chat_input(t("write_to", name=friend["username"]),
                                    key="chat_input"):
@@ -1507,7 +1597,8 @@ with tab_chat:
 # Scheda Amici
 # ----------------------------------------------------------------------
 with tab_friends:
-    st.subheader(t("add_friend_title"))
+    with st.expander(t("guide_open")):
+        render_guide()
     with st.form("add_friend_form"):
         query = st.text_input(t("friend_query"), key="friend_query",
                               placeholder=t("friend_query_ph"))
@@ -1590,10 +1681,6 @@ with tab_friends:
 # Scheda Profilo e impostazioni
 # ----------------------------------------------------------------------
 with tab_profile:
-    st.markdown(
-        friend_row_html({"username": me["username"], "online": True},
-                        me["email"]),
-        unsafe_allow_html=True)
     st.caption(t("db_online_note") if db.is_postgres else t("db_local_note"))
 
     render_settings("profile")
