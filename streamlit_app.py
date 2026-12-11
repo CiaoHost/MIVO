@@ -83,14 +83,15 @@ def inject_css(theme="light"):
 
     if theme == "dark":
         palette = """
-        --app-bg: radial-gradient(900px 500px at 15% -10%, rgba(108,76,241,.38), transparent 60%),
-                  radial-gradient(800px 500px at 110% 0%, rgba(0,199,160,.26), transparent 55%),
-                  linear-gradient(180deg, #100d1f 0%, #0b0e18 100%);
-        --surface: #211d3a; --surface-glass: rgba(30,26,52,.88);
-        --text: #f2f0ff; --heading: #ffffff; --muted: #aaa3c7;
-        --border: rgba(167,146,255,.22); --shadow: 0 20px 48px rgba(0,0,0,.45);
-        --input-bg: #17142b; --input-border: #3d3663;
-        --accent-soft: #2d2560; --accent-text: #cfc4ff; --pill-text: #8ff0c8;
+        --app-bg: radial-gradient(1000px 560px at 12% -12%, rgba(83,140,255,.30), transparent 60%),
+                  radial-gradient(900px 540px at 108% -4%, rgba(150,90,255,.26), transparent 55%),
+                  radial-gradient(700px 500px at 50% 115%, rgba(0,210,190,.14), transparent 60%),
+                  linear-gradient(180deg, #0a0f22 0%, #070a16 55%, #05070f 100%);
+        --surface: #141a30; --surface-glass: rgba(19,25,46,.86);
+        --text: #eef2ff; --heading: #ffffff; --muted: #9fb0d8;
+        --border: rgba(120,170,255,.20); --shadow: 0 18px 44px rgba(0,0,0,.5);
+        --input-bg: #0d1326; --input-border: #2a3a66;
+        --accent-soft: #1b2a52; --accent-text: #bfe3ff; --pill-text: #8ff0c8;
         """
     else:
         palette = """
@@ -117,7 +118,7 @@ def inject_css(theme="light"):
         }
         .stApp { background: var(--app-bg); background-size: 160% 160%;
                  animation: mivoBg 16s ease-in-out infinite alternate; color: var(--text); }
-        .block-container { max-width: 760px; padding-top: 1.2rem; padding-bottom: 6rem; }
+        .block-container { max-width: 880px; padding-top: 1.1rem; padding-bottom: 5rem; }
 
         .mivo-hero { text-align: center; padding: 2.2rem 1rem .6rem; }
         .mivo-logo {
@@ -173,7 +174,7 @@ def inject_css(theme="light"):
             background: var(--surface); color: var(--text); border-bottom-left-radius: 6px;
         }
         .mivo-row.mine .mivo-bubble {
-            background: linear-gradient(135deg, #6c4cf1, #5438d8);
+            background: linear-gradient(135deg, #2f7bff, #7b5cff 70%, #9a5cff);
             color: #fff; border-bottom-right-radius: 6px;
         }
         .mivo-who { font-size: 12.5px; font-weight: 700; color: #6c4cf1; margin-bottom: 2px; }
@@ -682,6 +683,54 @@ def inject_css(theme="light"):
         .st-key-mivo_nav_auth button:focus-visible {
             outline: none !important; border: none !important;
         }
+
+        /* GUI ordinata: ritmo, raggi e spazi coerenti ovunque */
+        [data-testid="stVerticalBlock"] { gap: .85rem !important; }
+        [data-testid="stHorizontalBlock"] { gap: .7rem !important; }
+        .stButton button, .stDownloadButton button {
+            border-radius: 15px !important; min-height: 44px !important;
+            font-weight: 700 !important; letter-spacing: .01em; }
+        .stTextInput input, .stTextArea textarea,
+        .stSelectbox div[data-baseweb="select"] > div,
+        .stNumberInput input {
+            border-radius: 14px !important; min-height: 46px !important;
+            background: var(--input-bg) !important;
+            border: 1px solid var(--input-border) !important;
+            color: var(--text) !important; }
+        [data-testid="stExpander"] {
+            background: var(--surface-glass) !important;
+            border: 1px solid var(--border) !important;
+            border-radius: 18px !important; box-shadow: var(--shadow); }
+        [data-testid="stFileUploader"] section {
+            background: var(--surface-glass) !important;
+            border: 1.5px dashed var(--border) !important;
+            border-radius: 18px !important; }
+        .mivo-section {
+            background: var(--surface-glass); border: 1px solid var(--border);
+            border-radius: 22px; padding: 18px; box-shadow: var(--shadow);
+            margin: 6px 0 14px; animation: mivoFadeUp .5s ease both; }
+        .mivo-section h3 { margin: 0 0 4px; color: var(--heading);
+            font-size: 20px; letter-spacing: .01em; }
+        .mivo-section .sub { color: var(--muted); font-size: 13.5px; }
+        .wardrobe-card {
+            background: var(--surface-glass); border: 1px solid var(--border);
+            border-radius: 20px; padding: 10px; box-shadow: var(--shadow);
+            text-align: center; animation: mivoFadeUp .45s ease both;
+            transition: transform .2s ease, border-color .2s ease; }
+        .wardrobe-card:hover { transform: translateY(-3px);
+            border-color: rgba(125,220,255,.55); }
+        .wardrobe-card img { width: 100%; height: 150px; object-fit: cover;
+            border-radius: 14px; }
+        .wardrobe-card .name { font-weight: 800; color: var(--heading);
+            margin-top: 8px; }
+        .wardrobe-card .meta { color: var(--muted); font-size: 12.5px; }
+        .outfit-strip { display: flex; flex-wrap: wrap; gap: 8px;
+            margin-top: 10px; }
+        .outfit-chip { background: linear-gradient(135deg,
+            rgba(83,200,255,.28), rgba(150,90,255,.22));
+            border: 1px solid rgba(140,220,255,.45); color: var(--heading);
+            border-radius: 999px; padding: 7px 14px; font-weight: 700;
+            font-size: 14px; }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
@@ -862,6 +911,14 @@ class MivoDB:
             "ON messages (sender_id, recipient_id, created_at)",
             "CREATE INDEX IF NOT EXISTS friendships_addressee "
             "ON friendships (addressee_id, status)",
+            f"""CREATE TABLE IF NOT EXISTS wardrobe (
+                   id TEXT PRIMARY KEY,
+                   user_id TEXT NOT NULL REFERENCES users(id),
+                   name TEXT NOT NULL, category TEXT NOT NULL,
+                   color TEXT DEFAULT '', season TEXT DEFAULT 'tutto',
+                   photo {blob}, photo_mime TEXT,
+                   created_at DOUBLE PRECISION NOT NULL
+               )""",
         ]
         if not self.is_postgres:
             statements = [s.replace("DOUBLE PRECISION", "REAL") for s in statements]
@@ -1063,6 +1120,26 @@ class MivoDB:
 
     def set_offline(self, user_id):
         self._run("UPDATE users SET last_seen = 0 WHERE id = ?", (user_id,))
+
+    def wardrobe_add(self, user_id, name, category, color, season,
+                     photo, photo_mime):
+        import uuid as _uuid
+        item_id = str(_uuid.uuid4())
+        self._run("INSERT INTO wardrobe (id, user_id, name, category, "
+                  "color, season, photo, photo_mime, created_at) "
+                  "VALUES (?,?,?,?,?,?,?,?,?)",
+                  (item_id, user_id, name, category, color, season,
+                   photo, photo_mime, time.time()))
+        return item_id
+
+    def wardrobe_list(self, user_id):
+        return self._run("SELECT * FROM wardrobe WHERE user_id=? "
+                         "ORDER BY category, lower(name)",
+                         (user_id,), "all")
+
+    def wardrobe_delete(self, user_id, item_id):
+        self._run("DELETE FROM wardrobe WHERE id=? AND user_id=?",
+                  (item_id, user_id))
 
     def set_avatar(self, user_id, data, mime):
         self._run("UPDATE users SET avatar = ?, avatar_mime = ? WHERE id = ?",
@@ -1790,6 +1867,7 @@ total_unread = sum(f["unread"] for f in friends)
 nav_labels = [
     f"{t('tab_chat')}{f' ({total_unread})' if total_unread else ''}",
     f"{t('tab_friends')}{f' ({len(incoming)})' if incoming else ''}",
+    "👕 Armadio",
     t("tab_profile"),
 ]
 nav_index = pill_nav("mivo_nav_main", nav_labels, "main_nav_index")
@@ -2056,10 +2134,158 @@ elif nav_index == 1:
 
     render_friend_lists()
 
+
+# ----------------------------------------------------------------------
+# Scheda Armadio Intelligente
+# ----------------------------------------------------------------------
+elif nav_index == 2:
+    md_html("""
+    <div class="mivo-section">
+      <h3>👕 Armadio Intelligente</h3>
+      <div class="sub">Fotografa i tuoi vestiti una volta: MIVO ti propone
+      l'outfit in base a temperatura e occasione, e ti avvisa se stai
+      per comprare un doppione.</div>
+    </div>
+    """)
+    items = db.wardrobe_list(me["id"])
+    categories = ["Maglietta", "Camicia", "Felpa", "Giacca", "Pantaloni",
+                  "Jeans", "Shorts", "Gonna", "Vestito", "Scarpe",
+                  "Cappello", "Accessori"]
+    seasons = ["tutto", "estate", "inverno", "mezza stagione"]
+
+    st.markdown("#### ✨ Outfit di oggi")
+    col_temp, col_occ, col_rain = st.columns(3)
+    with col_temp:
+        temp = st.slider("Temperatura fuori (°C)", -5, 40, 18,
+                         key="wardrobe_temp")
+    with col_occ:
+        occasion = st.selectbox("Occasione",
+                                ["Ogni giorno", "Scuola/Lavoro", "Elegante",
+                                 "Sport", "Uscita serale"],
+                                key="wardrobe_occasion")
+    with col_rain:
+        rain = st.toggle("🌧️ Piove", key="wardrobe_rain")
+    if st.button("Genera outfit", type="primary", key="gen_outfit",
+                 use_container_width=True):
+        if not items:
+            st.info("L'armadio è vuoto: aggiungi i primi vestiti qui sotto.")
+        else:
+            import random as _random
+            rng = _random.Random()
+            def pick(cats):
+                pool = [i for i in items if i["category"] in cats]
+                return rng.choice(pool) if pool else None
+            if temp >= 26:
+                plan = [pick(["Maglietta", "Camicia"]),
+                        pick(["Shorts", "Gonna", "Pantaloni"]),
+                        pick(["Scarpe"])]
+                advice = "Caldo: tessuti leggeri e colori chiari."
+            elif temp >= 18:
+                plan = [pick(["Maglietta", "Camicia", "Felpa"]),
+                        pick(["Jeans", "Pantaloni", "Gonna"]),
+                        pick(["Scarpe"])]
+                advice = "Temperatura mite: outfit equilibrato."
+            elif temp >= 10:
+                plan = [pick(["Felpa", "Camicia"]), pick(["Giacca"]),
+                        pick(["Jeans", "Pantaloni"]), pick(["Scarpe"])]
+                advice = "Fresco: aggiungi uno strato sopra."
+            else:
+                plan = [pick(["Felpa"]), pick(["Giacca"]),
+                        pick(["Jeans", "Pantaloni"]), pick(["Scarpe"]),
+                        pick(["Cappello", "Accessori"])]
+                advice = "Freddo: copriti bene, strati caldi."
+            if occasion == "Elegante":
+                elegant = pick(["Camicia", "Vestito"])
+                if elegant:
+                    plan[0] = elegant
+                advice += " Tocco elegante per l'occasione."
+            if rain:
+                advice += " Piove: giacca impermeabile e scarpe chiuse."
+            chips = "".join(
+                f'<span class="outfit-chip">{esc(i["category"])}: '
+                f'{esc(i["name"])}</span>' for i in plan if i)
+            md_html(f'<div class="mivo-section"><h3>Outfit per '
+                    f'{esc(occasion.lower())} · {temp}°C</h3>'
+                    f'<div class="sub">{esc(advice)}</div>'
+                    f'<div class="outfit-strip">{chips}</div></div>')
+            missing = [c for c, i in zip(
+                ["sopra", "sotto", "scarpe"], plan) if not i]
+            if missing:
+                st.caption("Nell'armadio manca qualcosa per completare "
+                           "l'outfit: aggiungi altri capi qui sotto.")
+
+    st.markdown("#### ➕ Aggiungi un capo")
+    with st.form("wardrobe_add_form", clear_on_submit=True):
+        col_name, col_cat = st.columns(2)
+        with col_name:
+            w_name = st.text_input("Nome", key="w_name",
+                                   placeholder="Es. Felpa nera con cappuccio")
+        with col_cat:
+            w_category = st.selectbox("Categoria", categories, key="w_cat")
+        col_color, col_season = st.columns(2)
+        with col_color:
+            w_color = st.text_input("Colore", key="w_color",
+                                    placeholder="Es. nero")
+        with col_season:
+            w_season = st.selectbox("Stagione", seasons, key="w_season")
+        w_photo = st.file_uploader("Foto del capo (facoltativa)",
+                                   type=["png", "jpg", "jpeg", "webp"],
+                                   key="w_photo")
+        w_submitted = st.form_submit_button("Aggiungi all'armadio",
+                                            type="primary",
+                                            use_container_width=True)
+    if w_submitted:
+        if not w_name.strip():
+            st.error("Dai un nome al capo.")
+        else:
+            duplicate = [i for i in items
+                         if i["category"] == w_category
+                         and (i.get("color") or "").strip().lower()
+                         == w_color.strip().lower() and w_color.strip()]
+            db.wardrobe_add(
+                me["id"], w_name.strip(), w_category, w_color.strip(),
+                w_season,
+                w_photo.getvalue() if w_photo else None,
+                (w_photo.type if w_photo else None))
+            if duplicate:
+                st.session_state.flash = (
+                    f"⚠️ Attenzione doppione: hai già "
+                    f"{len(duplicate)} {w_category.lower()} "
+                    f"di colore {w_color.strip()} nell'armadio!")
+            else:
+                st.session_state.flash = f"{w_name.strip()} aggiunto!"
+            st.rerun()
+
+    st.markdown(f"#### 🧺 I tuoi capi ({len(items)})")
+    if not items:
+        st.caption("Nessun capo ancora. Aggiungi i primi qui sopra.")
+    for start in range(0, len(items), 3):
+        cols = st.columns(3)
+        for col, item in zip(cols, items[start:start + 3]):
+            with col:
+                if item.get("photo"):
+                    b64 = base64.b64encode(bytes(item["photo"])).decode()
+                    mime = item.get("photo_mime") or "image/png"
+                    img = f'<img src="data:{mime};base64,{b64}" alt="">'
+                else:
+                    img = ('<div style="height:150px;display:flex;'
+                           'align-items:center;justify-content:center;'
+                           'font-size:54px;background:var(--accent-soft);'
+                           'border-radius:14px">👕</div>')
+                md_html(f'<div class="wardrobe-card">{img}'
+                        f'<div class="name">{esc(item["name"])}</div>'
+                        f'<div class="meta">{esc(item["category"])}'
+                        f'{(" · " + esc(item["color"])) if item.get("color") else ""}'
+                        f' · {esc(item.get("season") or "tutto")}</div></div>')
+                if st.button("Elimina", key=f"w_del_{item['id']}",
+                             use_container_width=True):
+                    db.wardrobe_delete(me["id"], item["id"])
+                    st.rerun()
+
 # ----------------------------------------------------------------------
 # Scheda Profilo e impostazioni
 # ----------------------------------------------------------------------
-else:
+elif nav_index == 3:
     st.caption(t("db_online_note") if db.is_postgres else t("db_local_note"))
 
     render_settings("profile")
