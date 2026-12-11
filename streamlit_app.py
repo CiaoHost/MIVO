@@ -439,6 +439,32 @@ def inject_css(theme="light"):
         @media (min-width: 701px) {
             [data-testid="stForm"] { padding: 26px 30px !important; }
         }
+
+        /* ---------- Desktop chiaro e ordinato ---------- */
+        .block-container { max-width: 900px !important; }
+        [data-testid="stTabs"] [data-baseweb="tab-list"] {
+            display: flex !important; width: 100% !important;
+        }
+        [data-testid="stTabs"] [data-baseweb="tab"] {
+            flex: 1 1 0 !important; justify-content: center !important;
+            text-align: center !important;
+        }
+        .mivo-chat-head {
+            display: flex; align-items: center; gap: 12px;
+            background: var(--surface-glass); border: 1px solid var(--border);
+            border-radius: 18px; padding: 10px 16px; margin: 6px 0 10px;
+            box-shadow: var(--shadow); animation: mivoFadeUp .45s ease both;
+        }
+        .mivo-chat-head .who { font-weight: 800; color: var(--heading); font-size: 17px; }
+        .mivo-chat-head .sub { font-size: 12.5px; color: var(--muted); }
+        [data-testid="stVerticalBlockBorderWrapper"] {
+            background: var(--surface-glass) !important;
+            border: 1px solid var(--border) !important; border-radius: 20px !important;
+            padding: 14px 16px !important;
+        }
+        @media (max-width: 700px) {
+            .block-container { max-width: 100% !important; }
+        }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
@@ -978,7 +1004,7 @@ TEXTS = {
         "profile_photo": "Foto profilo",
         "choose_photo": "Scegli una foto (PNG, JPG o WebP, max 2 MB)",
         "save_photo": "Salva foto profilo", "remove_photo": "Rimuovi foto",
-        "photo_saved": "Foto profilo aggiornata!",
+        "photo_saved": "Foto profilo aggiornata e salvata nel tuo account!",
         "photo_too_big": "Foto troppo grande: massimo 2 MB.",
         "tick_waiting": "In attesa", "tick_delivered": "Consegnato",
         "tick_read": "Letto",
@@ -1445,18 +1471,27 @@ with tab_chat:
             st.session_state.selected_friend_id = friend_ids[0]
         by_id = {f["id"]: f for f in friends}
 
-        def friend_label(fid):
-            f = by_id[fid]
-            dot = "🟢" if f["online"] else "⚪"
-            unread = f" · {t('new_messages', n=f['unread'])}" if f["unread"] else ""
-            return f"{dot} {f['username']}{unread}"
-
-        selected_id = st.selectbox(
-            t("chat_with"), friend_ids, format_func=friend_label,
-            index=friend_ids.index(st.session_state.selected_friend_id),
-            key="friend_select")
-        st.session_state.selected_friend_id = selected_id
+        # pulsanti amici: si capisce subito con chi stai chattando
+        cols = st.columns(min(len(friends), 4))
+        for i, f in enumerate(friends):
+            with cols[i % len(cols)]:
+                dot = "🟢" if f["online"] else "⚪"
+                unread = f" ({f['unread']})" if f["unread"] else ""
+                if st.button(f"{dot} {f['username']}{unread}",
+                             key=f"pick-{f['id']}", use_container_width=True,
+                             type="primary" if f["id"] == st.session_state.selected_friend_id else "secondary"):
+                    st.session_state.selected_friend_id = f["id"]
+                    st.rerun()
+        selected_id = st.session_state.selected_friend_id
         friend = by_id[selected_id]
+        friend_uri = avatar_uri(friend)
+        friend_avatar = (f'<img src="{friend_uri}" alt="">' if friend_uri
+                         else esc(friend["username"][:1].upper()))
+        md_html(
+            f'<div class="mivo-chat-head"><div class="mivo-msg-avatar">'
+            f'{friend_avatar}</div><div><div class="who">{esc(friend["username"])}</div>'
+            f'<div class="sub">{"🟢 " + t("online_now") if friend["online"] else "⚪ offline"}</div>'
+            f'</div></div>')
 
         @st.fragment(run_every=REFRESH_SECONDS)
         def render_conversation():
@@ -1471,7 +1506,7 @@ with tab_chat:
             friend_replied_at = max(
                 (m["created_at"] for m in messages
                  if m["sender_id"] == selected_id), default=0)
-            with st.container(height=500, border=False):
+            with st.container(height=430, border=True):
                 if not messages:
                     st.markdown(
                         f'<div class="mivo-empty">'
@@ -1533,7 +1568,6 @@ with tab_chat:
                             key=f"download-{msg['id']}")
 
         render_conversation()
-        st.caption(t("ticks_legend"))
 
         with st.expander(t("send_media")):
             uploaded_files = st.file_uploader(
