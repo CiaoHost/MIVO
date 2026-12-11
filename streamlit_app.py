@@ -480,7 +480,6 @@ def inject_css(theme="light"):
                         color .3s ease, transform .3s ease,
                         box-shadow .45s ease;
         }
-        [data-testid="stRadio"] label > div:first-child { display: none !important; }
         [data-testid="stRadio"] label:has(input:checked) {
             background: radial-gradient(120% 160% at 50% 0%,
                         rgba(125,240,255,.55), rgba(83,200,255,.28) 55%,
@@ -570,9 +569,7 @@ def inject_css(theme="light"):
         [data-testid="stRadio"] label > div:has(> input) { display: none !important; }
 
         /* via tutti i pallini radio, rossi e non */
-        [data-testid="stRadio"] label svg,
-        [data-testid="stRadio"] label > div:first-of-type,
-        [data-testid="stRadio"] [data-baseweb="radio"] > div:first-child {
+        [data-testid="stRadio"] label svg {
             display: none !important; width: 0 !important; height: 0 !important;
             opacity: 0 !important; visibility: hidden !important;
         }
@@ -1803,9 +1800,18 @@ if nav_index == 0:
                         st.rerun()
 
 
-        if prompt := st.chat_input(t("write_to", name=friend["username"]),
-                                   key="chat_input"):
-            text = prompt.strip()[:4000]
+        with st.form("send_message_form", clear_on_submit=True):
+            col_text, col_send = st.columns([6, 1])
+            with col_text:
+                prompt = st.text_input(
+                    t("write_to", name=friend["username"]),
+                    key="chat_message_text", label_visibility="collapsed",
+                    placeholder=t("write_to", name=friend["username"]))
+            with col_send:
+                send_clicked = st.form_submit_button(
+                    "➤", type="primary", use_container_width=True)
+        if send_clicked:
+            text = (prompt or "").strip()[:4000]
             if text:
                 error = db.send_message(me["id"], selected_id, text)
                 if error:
