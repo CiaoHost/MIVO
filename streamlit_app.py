@@ -533,9 +533,11 @@ class MivoDB:
             Path(path).touch(exist_ok=True)
         except OSError:
             path = str(Path(tempfile.gettempdir()) / "mivo.db")
-        conn = sqlite3.connect(path, timeout=15)
+        conn = sqlite3.connect(path, timeout=30)
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA journal_mode=DELETE")
+        conn.execute("PRAGMA busy_timeout=30000")
+        conn.execute("PRAGMA synchronous=NORMAL")
         conn.execute("PRAGMA foreign_keys=ON")
         return conn
 
@@ -543,20 +545,29 @@ class MivoDB:
         if self.is_postgres:
             sql = sql.replace("?", "%s")
         with self.lock:
-            conn = self._connect()
-            try:
-                cur = conn.execute(sql, params)
-                if fetch == "one":
-                    row = cur.fetchone()
-                    result = dict(row) if row else None
-                elif fetch == "all":
-                    result = [dict(r) for r in cur.fetchall()]
-                else:
-                    result = None
-                conn.commit()
-                return result
-            finally:
-                conn.close()
+            last_error = None
+            for attempt in range(6):
+                conn = self._connect()
+                try:
+                    cur = conn.execute(sql, params)
+                    if fetch == "one":
+                        row = cur.fetchone()
+                        result = dict(row) if row else None
+                    elif fetch == "all":
+                        result = [dict(r) for r in cur.fetchall()]
+                    else:
+                        result = None
+                    conn.commit()
+                    return result
+                except sqlite3.OperationalError as exc:
+                    last_error = exc
+                    message = str(exc).lower()
+                    if "locked" not in message and "busy" not in message:
+                        raise
+                    time.sleep(0.4 * (attempt + 1))
+                finally:
+                    conn.close()
+            raise last_error
 
     def _init_schema(self):
         blob = "BYTEA" if self.is_postgres else "BLOB"
@@ -668,6 +679,11 @@ class MivoDB:
     def test_login(self, username):
         if username not in ("admin1", "admin2"):
             return None
+        try:
+            self._seed_test_accounts()
+        except Exception:
+            self._init_schema()
+            self._seed_test_accounts()
         row = self._run(
             "SELECT id, email, username, language, theme, avatar, avatar_mime "
             "FROM users WHERE id = ?", (username,), "one")
@@ -920,7 +936,7 @@ class MivoDB:
 
 
 @st.cache_resource
-def get_db(_version=6):
+def get_db(_version=7):
     # _version va alzata quando MivoDB guadagna nuovi metodi, altrimenti
     # Streamlit Cloud puo' riusare l'oggetto vecchio in cache
     return MivoDB()
@@ -1291,7 +1307,7 @@ for key, default in [("user", None), ("show_guide", False),
 
 inject_css(st.session_state.theme)
 try:
-    db = get_db(6)
+    db = get_db(7)
 except Exception:
     st.error(t("db_error"))
     st.stop()
