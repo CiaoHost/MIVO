@@ -465,6 +465,46 @@ def inject_css(theme="light"):
         @media (max-width: 700px) {
             .block-container { max-width: 100% !important; }
         }
+
+        /* Navigazione a pillola azzurrina che scorre sulla voce scelta */
+        [data-testid="stRadio"] > div {
+            display: flex !important; gap: 6px; width: 100%;
+            background: var(--surface-glass); border: 1px solid var(--border);
+            border-radius: 999px; padding: 5px; box-shadow: var(--shadow);
+        }
+        [data-testid="stRadio"] label {
+            flex: 1 1 0; justify-content: center; text-align: center;
+            border-radius: 999px; padding: 9px 6px; cursor: pointer;
+            font-weight: 700; color: var(--muted) !important;
+            transition: background .45s cubic-bezier(.2,.9,.3,1.2),
+                        color .3s ease, transform .3s ease,
+                        box-shadow .45s ease;
+        }
+        [data-testid="stRadio"] label > div:first-child { display: none !important; }
+        [data-testid="stRadio"] label:has(input:checked) {
+            background: radial-gradient(120% 160% at 50% 0%,
+                        rgba(125,240,255,.55), rgba(83,200,255,.28) 55%,
+                        rgba(83,200,255,.12)) !important;
+            color: var(--heading) !important;
+            box-shadow: 0 6px 22px rgba(83,200,255,.38),
+                        inset 0 0 0 1px rgba(160,240,255,.55);
+            transform: scale(1.02);
+            animation: mivoPillIn .45s cubic-bezier(.2,.9,.3,1.25) both;
+        }
+        @keyframes mivoPillIn {
+            from { transform: scale(.92); filter: brightness(1.35); }
+            to { transform: scale(1.02); filter: brightness(1); }
+        }
+        /* anche Accedi/Registrati con la stessa pillola morbida */
+        [data-testid="stTabs"] [aria-selected="true"] {
+            background: radial-gradient(120% 160% at 50% 0%,
+                        rgba(125,240,255,.5), rgba(83,200,255,.25)) !important;
+            color: var(--heading) !important; border-radius: 999px !important;
+            box-shadow: 0 6px 20px rgba(83,200,255,.32);
+            transition: background .45s ease, box-shadow .45s ease;
+        }
+        [data-baseweb="tab-highlight"] { display: none !important; }
+        [data-baseweb="tab-border"] { display: none !important; }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
@@ -1468,16 +1508,19 @@ incoming = db.pending_incoming(me["id"])
 outgoing = db.pending_outgoing(me["id"])
 total_unread = sum(f["unread"] for f in friends)
 
-tab_chat, tab_friends, tab_profile = st.tabs([
+nav_labels = [
     f"{t('tab_chat')}{f' ({total_unread})' if total_unread else ''}",
     f"{t('tab_friends')}{f' ({len(incoming)})' if incoming else ''}",
     t("tab_profile"),
-])
+]
+nav_choice = st.radio("MIVO", nav_labels, horizontal=True,
+                      label_visibility="collapsed", key="main_nav")
+nav_index = nav_labels.index(nav_choice)
 
 # ----------------------------------------------------------------------
 # Scheda Chat
 # ----------------------------------------------------------------------
-with tab_chat:
+if nav_index == 0:
     if not friends:
         st.markdown(f'<div class="mivo-empty">{t("no_friends_chat")}</div>',
                     unsafe_allow_html=True)
@@ -1646,7 +1689,7 @@ with tab_chat:
 # ----------------------------------------------------------------------
 # Scheda Amici
 # ----------------------------------------------------------------------
-with tab_friends:
+elif nav_index == 1:
     with st.expander(t("guide_open")):
         render_guide()
     with st.form("add_friend_form"):
@@ -1730,7 +1773,7 @@ with tab_friends:
 # ----------------------------------------------------------------------
 # Scheda Profilo e impostazioni
 # ----------------------------------------------------------------------
-with tab_profile:
+else:
     st.caption(t("db_online_note") if db.is_postgres else t("db_local_note"))
 
     render_settings("profile")
