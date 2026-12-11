@@ -393,6 +393,27 @@ def inject_css(theme="light"):
             .mivo-hero { padding-top: 2rem; }
             [data-testid="stChatMessage"] { max-width: 900px; }
         }
+
+        /* Widget nativi forzati sul tema MIVO (niente mix chiaro/scuro) */
+        [data-testid="stChatInput"], [data-testid="stChatInput"] > div,
+        [data-baseweb="textarea"], [data-baseweb="input"],
+        [data-testid="stExpander"] details, [data-testid="stFileUploaderDropzone"] {
+            background: var(--input-bg) !important; color: var(--text) !important;
+            border-color: var(--input-border) !important;
+        }
+        [data-testid="stChatInput"] textarea::placeholder { color: var(--muted) !important; }
+        [data-baseweb="popover"], [data-baseweb="menu"], [role="listbox"] {
+            background: var(--surface) !important; color: var(--text) !important;
+        }
+        [role="option"] { color: var(--text) !important; }
+        h1, h2, h3, [data-testid="stHeading"] { color: var(--heading) !important; }
+        .mivo-msg-avatar { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%;
+            overflow: hidden; display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 14px; color: #fff; align-self: flex-end;
+            background: linear-gradient(135deg, #6c4cf1, #00c7a0 125%);
+            border: 2px solid rgba(0,199,160,.55); }
+        .mivo-msg-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .mivo-row { gap: 8px; align-items: flex-end; }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
@@ -522,7 +543,8 @@ class MivoDB:
                    file_size INTEGER,
                    created_at DOUBLE PRECISION NOT NULL,
                    read_at DOUBLE PRECISION,
-                   delivered_at DOUBLE PRECISION
+                   delivered_at DOUBLE PRECISION,
+                   file_mime TEXT
                )""",
             "CREATE INDEX IF NOT EXISTS messages_pair "
             "ON messages (sender_id, recipient_id, created_at)",
@@ -543,6 +565,7 @@ class MivoDB:
         blob = "BYTEA" if self.is_postgres else "BLOB"
         for table, column, coltype in (("users", "avatar", blob),
                                        ("users", "avatar_mime", "TEXT"),
+                                       ("messages", "file_mime", "TEXT"),
                                        ("messages", "delivered_at",
                                         "DOUBLE PRECISION" if self.is_postgres else "REAL")):
             try:
@@ -748,21 +771,22 @@ class MivoDB:
             (uuid.uuid4().hex, me, friend_id, text, time.time()))
         return None
 
-    def send_file(self, me, friend_id, filename, data):
+    def send_file(self, me, friend_id, filename, data, mime=None):
         if not self.are_friends(me, friend_id):
             return "not_friends"
         filename = Path(filename).name or "file"
         self._run(
             "INSERT INTO messages (id, sender_id, recipient_id, type, file_name, "
-            "file_data, file_size, created_at) VALUES (?, ?, ?, 'file', ?, ?, ?, ?)",
+            "file_data, file_size, created_at, file_mime) "
+            "VALUES (?, ?, ?, 'file', ?, ?, ?, ?, ?)",
             (uuid.uuid4().hex, me, friend_id, filename, data, len(data),
-             time.time()))
+             time.time(), mime))
         return None
 
     def conversation(self, me, friend_id):
         rows = self._run(
             "SELECT id, sender_id, recipient_id, type, text, file_name, "
-            "file_size, created_at, delivered_at, read_at FROM messages WHERE "
+            "file_size, created_at, delivered_at, read_at, file_mime FROM messages WHERE "
             "(sender_id = ? AND recipient_id = ?) OR "
             "(sender_id = ? AND recipient_id = ?) "
             "ORDER BY created_at DESC LIMIT ?",
@@ -788,7 +812,9 @@ class MivoDB:
 
 
 @st.cache_resource
-def get_db():
+def get_db(_version=4):
+    # _version va alzata quando MivoDB guadagna nuovi metodi, altrimenti
+    # Streamlit Cloud puo' riusare l'oggetto vecchio in cache
     return MivoDB()
 
 
@@ -875,6 +901,10 @@ TEXTS = {
         "tick_waiting": "In attesa", "tick_delivered": "Consegnato",
         "tick_read": "Letto",
         "ticks_legend": "✓ in attesa · ✓✓ consegnato · ✓✓ azzurro letto",
+        "send_media": "📎 Invia foto, video, audio o documenti",
+        "voice_message": "🎙️ Messaggio vocale",
+        "record_voice": "Registra un messaggio vocale",
+        "send_voice": "Invia messaggio vocale",
         "change_password": "Cambia password",
         "current_password": "Password attuale",
         "repeat_new_password": "Ripeti la nuova password",
@@ -979,6 +1009,10 @@ TEXTS = {
         "tick_waiting": "Waiting", "tick_delivered": "Delivered",
         "tick_read": "Read",
         "ticks_legend": "✓ waiting · ✓✓ delivered · ✓✓ blue read",
+        "send_media": "📎 Send photos, videos, audio or documents",
+        "voice_message": "🎙️ Voice message",
+        "record_voice": "Record a voice message",
+        "send_voice": "Send voice message",
         "change_password": "Change password",
         "current_password": "Current password",
         "repeat_new_password": "Repeat new password",
@@ -1058,6 +1092,33 @@ def render_guide():
     )
 
 
+MEDIA_EXTS = {
+    "image": {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"},
+    "video": {".mp4", ".webm", ".mov", ".m4v"},
+    "audio": {".mp3", ".wav", ".ogg", ".m4a", ".webm", ".opus"},
+}
+MEDIA_ICONS = {"image": "📷", "video": "🎥", "audio": "🎵", "document": "📄"}
+PREVIEW_LIMITS = {"image": 12 * 1024 * 1024, "video": 30 * 1024 * 1024,
+                  "audio": 20 * 1024 * 1024}
+
+
+def media_kind(msg):
+    mime = (msg.get("file_mime") or "").lower()
+    ext = Path(msg.get("file_name") or "").suffix.lower()
+    for kind in ("image", "video", "audio"):
+        if mime.startswith(kind + "/") or ext in MEDIA_EXTS[kind]:
+            # .webm puo' essere video o vocale: decide il mime, se manca video
+            if ext == ".webm" and mime.startswith("audio/"):
+                return "audio"
+            return kind
+    return "document"
+
+
+@st.cache_data(show_spinner=False, max_entries=60)
+def cached_file_bytes(_db_id, user_id, message_id):
+    return db.file_data(user_id, message_id)
+
+
 def avatar_uri(user):
     data = user.get("avatar")
     if not data:
@@ -1083,18 +1144,19 @@ def friend_row_html(user, sub):
 def render_settings(key_prefix):
     """Lingua (italiano predefinito / inglese) e tema chiaro/scuro.
     Se l'utente e' collegato, le scelte si salvano nel suo account."""
+    suffix = st.session_state.user["id"] if st.session_state.get("user") else "guest"
     with st.expander(t("settings")):
         col_lang, col_theme = st.columns(2)
         with col_lang:
             lang_label = st.selectbox(
                 t("language"), ["🇮🇹 Italiano", "🇬🇧 English"],
                 index=0 if st.session_state.language == "it" else 1,
-                key=f"{key_prefix}_language")
+                key=f"{key_prefix}_{suffix}_language")
         with col_theme:
             theme_label = st.selectbox(
                 t("theme"), [t("light"), t("dark")],
                 index=0 if st.session_state.theme == "light" else 1,
-                key=f"{key_prefix}_theme")
+                key=f"{key_prefix}_{suffix}_theme")
         new_lang = "it" if "Italiano" in lang_label else "en"
         new_theme = "dark" if theme_label in ("🌙 Scuro", "🌙 Dark") else "light"
         if (new_lang, new_theme) != (st.session_state.language,
@@ -1119,7 +1181,7 @@ for key, default in [("user", None), ("show_guide", False),
 
 inject_css(st.session_state.theme)
 try:
-    db = get_db()
+    db = get_db(4)
 except Exception:
     st.error(t("db_error"))
     st.stop()
@@ -1315,6 +1377,9 @@ with tab_chat:
                 st.session_state.last_heartbeat = time.time()
             db.mark_read(me["id"], selected_id)
             messages = db.conversation(me["id"], selected_id)
+            friend_replied_at = max(
+                (m["created_at"] for m in messages
+                 if m["sender_id"] == selected_id), default=0)
             with st.container(height=500, border=False):
                 if not messages:
                     st.markdown(
@@ -1327,27 +1392,48 @@ with tab_chat:
                     mine = msg["sender_id"] == me["id"]
                     side = "mine" if mine else "theirs"
                     if msg["type"] == "file":
-                        body = (f'📎 <b>{esc(msg["file_name"])}</b> '
+                        icon = MEDIA_ICONS[media_kind(msg)]
+                        body = (f'{icon} <b>{esc(msg["file_name"])}</b> '
                                 f'({human_size(msg["file_size"] or 0)})')
                     else:
                         body = render_text(msg["text"] or "")
                     ticks = ""
                     if mine:
-                        if msg.get("read_at"):
+                        if msg.get("read_at") or \
+                                friend_replied_at > msg["created_at"]:
                             ticks = (f'<span class="mivo-ticks read" '
                                      f'title="{t("tick_read")}">✓✓</span>')
-                        elif msg.get("delivered_at"):
+                        elif msg.get("delivered_at") or \
+                                (friend.get("last_seen") or 0) > msg["created_at"]:
                             ticks = (f'<span class="mivo-ticks delivered" '
                                      f'title="{t("tick_delivered")}">✓✓</span>')
                         else:
                             ticks = (f'<span class="mivo-ticks waiting" '
                                      f'title="{t("tick_waiting")}">✓</span>')
-                    st.markdown(
-                        f'<div class="mivo-row {side}"><div class="mivo-bubble">'
-                        f'{body}<div class="mivo-when">{when}{ticks}</div>'
-                        f'</div></div>',
-                        unsafe_allow_html=True)
+                    sender = me if mine else friend
+                    sender_uri = avatar_uri(sender)
+                    sender_avatar = (
+                        f'<div class="mivo-msg-avatar"><img src="{sender_uri}" alt=""></div>'
+                        if sender_uri else
+                        f'<div class="mivo-msg-avatar">'
+                        f'{esc(sender["username"][:1].upper())}</div>')
+                    bubble = (f'<div class="mivo-bubble">{body}'
+                              f'<div class="mivo-when">{when}{ticks}</div></div>')
+                    row = (bubble + sender_avatar) if mine else (sender_avatar + bubble)
+                    st.markdown(f'<div class="mivo-row {side}">{row}</div>',
+                                unsafe_allow_html=True)
                     if msg["type"] == "file":
+                        kind = media_kind(msg)
+                        if kind in PREVIEW_LIMITS and \
+                                (msg["file_size"] or 0) <= PREVIEW_LIMITS[kind]:
+                            data = cached_file_bytes(id(db), me["id"], msg["id"])
+                            if data:
+                                if kind == "image":
+                                    st.image(data, width=340)
+                                elif kind == "video":
+                                    st.video(data)
+                                else:
+                                    st.audio(data)
                         st.download_button(
                             t("download", name=msg["file_name"]),
                             data=(lambda mid=msg["id"]: db.file_data(me["id"], mid))
@@ -1358,7 +1444,7 @@ with tab_chat:
         render_conversation()
         st.caption(t("ticks_legend"))
 
-        with st.expander(t("send_files")):
+        with st.expander(t("send_media")):
             uploaded_files = st.file_uploader(
                 t("choose_files"), accept_multiple_files=True,
                 key=f"uploader-{st.session_state.uploader_counter}")
@@ -1383,13 +1469,29 @@ with tab_chat:
                                  use_container_width=True):
                         for f in valid:
                             error = db.send_file(me["id"], selected_id,
-                                                 f.name, f.getvalue())
+                                                 f.name, f.getvalue(), f.type)
                             if error:
                                 st.error(err_text(error))
                                 break
                         st.session_state.uploader_counter += 1
                         st.rerun()
                 st.caption(t("big_file_hint"))
+
+        if hasattr(st, "audio_input"):
+            with st.expander(t("voice_message")):
+                voice = st.audio_input(t("record_voice"), key="voice_input")
+                if voice is not None and st.button(
+                        t("send_voice"), type="primary", key="send_voice_button",
+                        use_container_width=True):
+                    name = "vocale-" + datetime.now(CHAT_TZ).strftime(
+                        "%Y%m%d-%H%M%S") + ".wav"
+                    error = db.send_file(me["id"], selected_id, name,
+                                         voice.getvalue(),
+                                         getattr(voice, "type", None) or "audio/wav")
+                    if error:
+                        st.error(err_text(error))
+                    else:
+                        st.rerun()
 
         if prompt := st.chat_input(t("write_to", name=friend["username"]),
                                    key="chat_input"):
