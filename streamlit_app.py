@@ -1078,7 +1078,8 @@ class MivoDB:
         query = query.strip()
         return self._run(
             "SELECT id, email, username, last_seen FROM users "
-            "WHERE email = ? OR lower(username) = lower(?)",
+            "WHERE (email = ? OR lower(username) = lower(?)) "
+            "AND id NOT IN ('admin1', 'admin2')",
             (query.lower(), query), "one")
 
     def relationship(self, me, other):
@@ -1689,18 +1690,6 @@ if not st.session_state.user:
                         st.error(t("wrong_login_lock"))
                     else:
                         st.error(t("wrong_login"))
-        st.caption(t("test_accounts"))
-        col_a1, col_a2 = st.columns(2)
-        for col, admin in ((col_a1, "admin1"), (col_a2, "admin2")):
-            with col:
-                if st.button(f"🧪 {admin}", key=f"test_login_{admin}",
-                             use_container_width=True):
-                    user = db.test_login(admin)
-                    if user:
-                        st.session_state.user = user
-                        st.session_state.language = user["language"]
-                        st.session_state.theme = user["theme"]
-                        st.rerun()
         with st.expander(t("forgot")):
             with st.form("reset_form"):
                 r_email = st.text_input(t("your_email"), key="reset_email")
@@ -1713,8 +1702,7 @@ if not st.session_state.user:
             if reset_submitted:
                 ok, result = db.reset_password(r_email, r_code, r_new)
                 if ok:
-                    st.session_state.recovery_notice = result
-                    st.rerun()
+                    st.success(t("reset_done", code=result))
                 else:
                     st.error(err_text(result))
 
