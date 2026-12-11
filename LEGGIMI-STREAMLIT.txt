@@ -61,3 +61,15 @@ DA SAPERE (onesto)
 - Se nessuno usa l'app per circa 12 ore, Streamlit gratuito
   la mette in sleep: il primo che la riapre clicca per
   risvegliarla.
+
+NOVITA'
+- Vista responsive: larga su PC, compatta su telefono.
+- Spunte stile WhatsApp: una grigia = in attesa, due grigie =
+  consegnato, due azzurre = letto.
+- Foto profilo modificabile dalla scheda Profilo, mostrata in
+  alto a destra e nella lista amici.
+- Logo: se nella repository, accanto a streamlit_app.py, c'e'
+  il file logo_mivo.png, MIVO lo usa come logo e icona.
+  Lascialo dov'e': aggiorna solo streamlit_app.py.
+- Il pulsante tutorial "Aggiungi un amico" si vede solo dopo
+  l'accesso, non nella schermata di login.

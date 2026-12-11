@@ -17,6 +17,7 @@ usa quel Postgres esterno invece del database integrato.)
 Istruzioni in LEGGIMI-STREAMLIT.txt
 """
 
+import base64
 import hashlib
 import hmac
 import html
@@ -54,8 +55,22 @@ except Exception:
     _ST_VERSION = (0, 0)
 _LAZY_DOWNLOAD = _ST_VERSION >= (1, 45)
 
-st.set_page_config(page_title="MIVO", page_icon="💬", layout="centered",
-                   initial_sidebar_state="collapsed")
+LOGO_PATH = BASE_DIR / "logo_mivo.png"
+st.set_page_config(page_title="MIVO",
+                   page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "💬",
+                   layout="wide", initial_sidebar_state="collapsed")
+
+
+@st.cache_data(show_spinner=False)
+def logo_data_uri():
+    """Logo dal file logo_mivo.png accanto all'app (nella repository)."""
+    try:
+        if LOGO_PATH.exists():
+            return ("data:image/png;base64,"
+                    + base64.b64encode(LOGO_PATH.read_bytes()).decode())
+    except OSError:
+        pass
+    return ""
 
 
 def md_html(markup):
@@ -329,6 +344,55 @@ def inject_css(theme="light"):
             background: var(--input-bg) !important; color: var(--text) !important;
             border-color: var(--input-border) !important; border-radius: 14px !important;
         }
+
+        .stButton > button {
+            background: var(--surface) !important; color: var(--text) !important;
+            border: 1px solid var(--border) !important;
+        }
+        .stButton > button[kind="primary"],
+        [data-testid="stFormSubmitButton"] > button {
+            background: linear-gradient(90deg, #6c4cf1, #00a887, #6c4cf1) !important;
+            background-size: 180% auto !important; color: #fff !important;
+            border: none !important;
+        }
+        [data-testid="stAlert"] {
+            background: var(--accent-soft) !important; color: var(--text) !important;
+            border-radius: 16px !important;
+        }
+        [data-testid="stAlert"] p { color: var(--text) !important; }
+
+        /* ---------- Layout PC + telefono ---------- */
+        .block-container { max-width: 1080px !important; padding-left: 2rem; padding-right: 2rem; }
+        .mivo-bubble { max-width: 62%; }
+        .mivo-logo-img { width: 92px; height: 92px; object-fit: contain; border-radius: 26px;
+                         animation: mivoFloat 3.6s ease-in-out infinite;
+                         filter: drop-shadow(0 16px 30px rgba(108,76,241,.45)); }
+        .mivo-mark-img { width: 44px; height: 44px; object-fit: contain; border-radius: 13px; }
+        .mivo-avatar img, .mivo-profile-photo { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+        .mivo-profile-photo-wrap { width: 52px; height: 52px; margin-left: auto; border-radius: 50%;
+            overflow: hidden; border: 2px solid rgba(0,199,160,.65);
+            box-shadow: 0 8px 20px rgba(0,0,0,.35); animation: mivoFadeUp .5s ease both; }
+        .mivo-ticks { font-size: 12px; font-weight: 800; letter-spacing: -2px; margin-left: 5px; }
+        .mivo-ticks.waiting { color: rgba(255,255,255,.55); }
+        .mivo-ticks.delivered { color: rgba(255,255,255,.75); }
+        .mivo-ticks.read { color: #53e9ff; text-shadow: 0 0 8px rgba(83,233,255,.8); }
+        [data-testid="stForm"] { max-width: 560px; margin-left: auto; margin-right: auto; }
+        .mivo-hero { padding-top: 1.1rem; }
+        @keyframes mivoBubbleIn { from { opacity: 0; transform: translateY(10px) scale(.97); }
+                                  to { opacity: 1; transform: translateY(0) scale(1); } }
+        .mivo-row:last-of-type .mivo-bubble { animation: mivoBubbleIn .35s cubic-bezier(.2,.9,.3,1.2) both; }
+        @media (max-width: 700px) {
+            .block-container { padding-left: .7rem; padding-right: .7rem; padding-top: .6rem; }
+            .mivo-bubble { max-width: 86%; }
+            .mivo-title { font-size: 42px; }
+            .mivo-logo-img { width: 76px; height: 76px; }
+            [data-testid="stTabs"] [data-baseweb="tab"] { padding: 7px 10px; font-size: 14px; }
+            .mivo-topbar .sub { display: none; }
+        }
+        @media (min-width: 701px) {
+            .mivo-hero { padding-top: 2rem; }
+            [data-testid="stChatMessage"] { max-width: 900px; }
+        }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
@@ -433,7 +497,9 @@ class MivoDB:
                    created_at DOUBLE PRECISION NOT NULL,
                    last_seen DOUBLE PRECISION NOT NULL DEFAULT 0,
                    language TEXT NOT NULL DEFAULT 'it',
-                   theme TEXT NOT NULL DEFAULT 'light'
+                   theme TEXT NOT NULL DEFAULT 'light',
+                   avatar BLOB,
+                   avatar_mime TEXT
                )""",
             "CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower "
             "ON users (lower(username))",
@@ -455,7 +521,8 @@ class MivoDB:
                    file_data {blob},
                    file_size INTEGER,
                    created_at DOUBLE PRECISION NOT NULL,
-                   read_at DOUBLE PRECISION
+                   read_at DOUBLE PRECISION,
+                   delivered_at DOUBLE PRECISION
                )""",
             "CREATE INDEX IF NOT EXISTS messages_pair "
             "ON messages (sender_id, recipient_id, created_at)",
@@ -473,9 +540,18 @@ class MivoDB:
                           f"TEXT NOT NULL DEFAULT {default}")
             except Exception:
                 pass  # colonna gia' presente
+        blob = "BYTEA" if self.is_postgres else "BLOB"
+        for table, column, coltype in (("users", "avatar", blob),
+                                       ("users", "avatar_mime", "TEXT"),
+                                       ("messages", "delivered_at",
+                                        "DOUBLE PRECISION" if self.is_postgres else "REAL")):
+            try:
+                self._run(f"ALTER TABLE {table} ADD COLUMN {column} {coltype}")
+            except Exception:
+                pass
 
     # --- account ---
-    def register(self, email, username, password, language='it', theme='light'):
+    def register(self, email, username, password, language='it', theme='dark'):
         """Ritorna (utente, codice_recupero) oppure (None, messaggio_errore)."""
         email = email.strip().lower()
         username = " ".join(username.split())
@@ -509,7 +585,7 @@ class MivoDB:
 
     def login(self, email, password):
         row = self._run(
-            "SELECT id, email, username, password_hash, language, theme "
+            "SELECT id, email, username, password_hash, language, theme, avatar, avatar_mime "
             "FROM users WHERE email = ?",
             (email.strip().lower(),), "one")
         if not row or not check_secret(password, row["password_hash"]):
@@ -517,7 +593,9 @@ class MivoDB:
         self.heartbeat(row["id"])
         return {"id": row["id"], "email": row["email"], "username": row["username"],
                 "language": row.get("language") or "it",
-                "theme": row.get("theme") or "light"}
+                "theme": row.get("theme") or "light",
+                "avatar": bytes(row["avatar"]) if row.get("avatar") else None,
+                "avatar_mime": row.get("avatar_mime")}
 
     def reset_password(self, email, recovery_code, new_password):
         """Ritorna (ok, nuovo_codice_recupero_o_errore)."""
@@ -559,8 +637,15 @@ class MivoDB:
         return None
 
     def heartbeat(self, user_id):
-        self._run("UPDATE users SET last_seen = ? WHERE id = ?",
-                  (time.time(), user_id))
+        now = time.time()
+        self._run("UPDATE users SET last_seen = ? WHERE id = ?", (now, user_id))
+        # l'app del destinatario e' attiva: messaggi consegnati (doppia spunta)
+        self._run("UPDATE messages SET delivered_at = ? WHERE recipient_id = ? "
+                  "AND delivered_at IS NULL", (now, user_id))
+
+    def set_avatar(self, user_id, data, mime):
+        self._run("UPDATE users SET avatar = ?, avatar_mime = ? WHERE id = ?",
+                  (data, mime, user_id))
 
     def update_preferences(self, user_id, language, theme):
         self._run("UPDATE users SET language = ?, theme = ? WHERE id = ?",
@@ -619,7 +704,7 @@ class MivoDB:
 
     def friends(self, me):
         rows = self._run(
-            "SELECT f.id AS friendship_id, u.id, u.email, u.username, u.last_seen "
+            "SELECT f.id AS friendship_id, u.id, u.email, u.username, u.last_seen, u.avatar, u.avatar_mime "
             "FROM friendships f JOIN users u ON u.id = "
             "CASE WHEN f.requester_id = ? THEN f.addressee_id ELSE f.requester_id END "
             "WHERE (f.requester_id = ? OR f.addressee_id = ?) AND f.status = 'accepted' "
@@ -637,14 +722,14 @@ class MivoDB:
 
     def pending_incoming(self, me):
         return self._run(
-            "SELECT f.id AS friendship_id, u.id, u.email, u.username "
+            "SELECT f.id AS friendship_id, u.id, u.email, u.username, u.avatar, u.avatar_mime "
             "FROM friendships f JOIN users u ON u.id = f.requester_id "
             "WHERE f.addressee_id = ? AND f.status = 'pending' "
             "ORDER BY f.created_at", (me,), "all")
 
     def pending_outgoing(self, me):
         return self._run(
-            "SELECT f.id AS friendship_id, u.id, u.email, u.username "
+            "SELECT f.id AS friendship_id, u.id, u.email, u.username, u.avatar, u.avatar_mime "
             "FROM friendships f JOIN users u ON u.id = f.addressee_id "
             "WHERE f.requester_id = ? AND f.status = 'pending' "
             "ORDER BY f.created_at", (me,), "all")
@@ -677,7 +762,7 @@ class MivoDB:
     def conversation(self, me, friend_id):
         rows = self._run(
             "SELECT id, sender_id, recipient_id, type, text, file_name, "
-            "file_size, created_at FROM messages WHERE "
+            "file_size, created_at, delivered_at, read_at FROM messages WHERE "
             "(sender_id = ? AND recipient_id = ?) OR "
             "(sender_id = ? AND recipient_id = ?) "
             "ORDER BY created_at DESC LIMIT ?",
@@ -694,10 +779,12 @@ class MivoDB:
         return bytes(row["file_data"])
 
     def mark_read(self, me, friend_id):
+        now = time.time()
         self._run(
-            "UPDATE messages SET read_at = ? WHERE recipient_id = ? AND "
+            "UPDATE messages SET read_at = ?, "
+            "delivered_at = COALESCE(delivered_at, ?) WHERE recipient_id = ? AND "
             "sender_id = ? AND read_at IS NULL",
-            (time.time(), me, friend_id))
+            (now, now, me, friend_id))
 
 
 @st.cache_resource
@@ -780,6 +867,14 @@ TEXTS = {
         "db_online_note": "Account e messaggi sono salvati nel database online: li ritrovi a ogni accesso, da qualsiasi dispositivo.",
         "db_local_note": "Database integrato attivo: account, amici, messaggi e impostazioni si salvano automaticamente, senza configurare niente.",
         "settings_saved": "Impostazioni salvate nel tuo account.",
+        "profile_photo": "Foto profilo",
+        "choose_photo": "Scegli una foto (PNG, JPG o WebP, max 2 MB)",
+        "save_photo": "Salva foto profilo", "remove_photo": "Rimuovi foto",
+        "photo_saved": "Foto profilo aggiornata!",
+        "photo_too_big": "Foto troppo grande: massimo 2 MB.",
+        "tick_waiting": "In attesa", "tick_delivered": "Consegnato",
+        "tick_read": "Letto",
+        "ticks_legend": "✓ in attesa · ✓✓ consegnato · ✓✓ azzurro letto",
         "change_password": "Cambia password",
         "current_password": "Password attuale",
         "repeat_new_password": "Ripeti la nuova password",
@@ -876,6 +971,14 @@ TEXTS = {
         "db_online_note": "Account and messages are saved in the online database: you'll find them at every login, from any device.",
         "db_local_note": "Built-in database active: account, friends, messages and settings save automatically, with nothing to configure.",
         "settings_saved": "Settings saved to your account.",
+        "profile_photo": "Profile photo",
+        "choose_photo": "Choose a photo (PNG, JPG or WebP, max 2 MB)",
+        "save_photo": "Save profile photo", "remove_photo": "Remove photo",
+        "photo_saved": "Profile photo updated!",
+        "photo_too_big": "Photo too large: 2 MB max.",
+        "tick_waiting": "Waiting", "tick_delivered": "Delivered",
+        "tick_read": "Read",
+        "ticks_legend": "✓ waiting · ✓✓ delivered · ✓✓ blue read",
         "change_password": "Change password",
         "current_password": "Current password",
         "repeat_new_password": "Repeat new password",
@@ -955,13 +1058,23 @@ def render_guide():
     )
 
 
+def avatar_uri(user):
+    data = user.get("avatar")
+    if not data:
+        return ""
+    mime = user.get("avatar_mime") or "image/png"
+    return f"data:{mime};base64," + base64.b64encode(bytes(data)).decode()
+
+
 def friend_row_html(user, sub):
     initial = esc((user["username"] or "?")[:1].upper())
+    uri = avatar_uri(user)
+    avatar_html = (f'<img src="{uri}" alt="">' if uri else initial)
     dot = "🟢" if user.get("online") else "⚪"
     badge = (f'<span class="mivo-badge">{user["unread"]}</span>'
              if user.get("unread") else "")
     return (
-        f'<div class="mivo-friend"><div class="mivo-avatar">{initial}</div>'
+        f'<div class="mivo-friend"><div class="mivo-avatar">{avatar_html}</div>'
         f'<div><div class="who">{dot} {esc(user["username"])}{badge}</div>'
         f'<div class="sub">{esc(sub)}</div></div></div>'
     )
@@ -1000,7 +1113,7 @@ for key, default in [("user", None), ("show_guide", False),
                      ("uploader_counter", 0), ("login_attempts", 0),
                      ("locked_until", 0.0), ("selected_friend_id", None),
                      ("flash", None), ("last_heartbeat", 0.0),
-                     ("language", "it"), ("theme", "light")]:
+                     ("language", "it"), ("theme", "dark")]:
     if key not in st.session_state:
         st.session_state[key] = default
 
@@ -1020,10 +1133,13 @@ if st.session_state.flash:
 # ----------------------------------------------------------------------
 if not st.session_state.user:
     render_settings("login")
+    logo_uri = logo_data_uri()
+    logo_html = (f'<img class="mivo-logo-img" src="{logo_uri}" alt="MIVO">'
+                 if logo_uri else '<div class="mivo-logo">M</div>')
     md_html(
         f"""
         <div class="mivo-hero">
-          <div class="mivo-logo">M</div>
+          {logo_html}
           <div class="mivo-title">MIVO</div>
           <div class="mivo-tagline">{t('tagline')}</div>
           <div class="mivo-features">
@@ -1111,11 +1227,6 @@ if not st.session_state.user:
                         "welcome", name=user["username"], code=result)
                     st.rerun()
 
-    if st.button(t("guide_open"), key="guide_button_login",
-                 use_container_width=True):
-        st.session_state.show_guide = not st.session_state.show_guide
-    if st.session_state.show_guide:
-        render_guide()
     st.stop()
 
 # ----------------------------------------------------------------------
@@ -1126,18 +1237,27 @@ if time.time() - st.session_state.last_heartbeat > 10:
     db.heartbeat(me["id"])
     st.session_state.last_heartbeat = time.time()
 
-col_title, col_leave = st.columns([5, 1], vertical_alignment="center")
+col_title, col_photo, col_leave = st.columns([6, 1, 1], vertical_alignment="center")
 with col_title:
     md_html(
         f"""
         <div class="mivo-topbar">
-          <div class="mark">M</div>
+          {f'<img class="mivo-mark-img" src="{logo_data_uri()}" alt="MIVO">' if logo_data_uri() else '<div class="mark">M</div>'}
           <div>
             <div class="name">MIVO</div>
             <div class="sub">{esc(me['username'])} · {esc(me['email'])}</div>
           </div>
         </div>
         """)
+with col_photo:
+    my_uri = avatar_uri(me)
+    if my_uri:
+        md_html(f'<div class="mivo-profile-photo-wrap">'
+                f'<img class="mivo-profile-photo" src="{my_uri}" alt=""></div>')
+    else:
+        md_html(f'<div class="mivo-profile-photo-wrap"><div class="mivo-avatar" '
+                f'style="width:52px;height:52px">'
+                f'{esc(me["username"][:1].upper())}</div></div>')
 with col_leave:
     if st.button(t("logout"), key="logout_button", use_container_width=True):
         st.session_state.user = None
@@ -1211,9 +1331,20 @@ with tab_chat:
                                 f'({human_size(msg["file_size"] or 0)})')
                     else:
                         body = render_text(msg["text"] or "")
+                    ticks = ""
+                    if mine:
+                        if msg.get("read_at"):
+                            ticks = (f'<span class="mivo-ticks read" '
+                                     f'title="{t("tick_read")}">✓✓</span>')
+                        elif msg.get("delivered_at"):
+                            ticks = (f'<span class="mivo-ticks delivered" '
+                                     f'title="{t("tick_delivered")}">✓✓</span>')
+                        else:
+                            ticks = (f'<span class="mivo-ticks waiting" '
+                                     f'title="{t("tick_waiting")}">✓</span>')
                     st.markdown(
                         f'<div class="mivo-row {side}"><div class="mivo-bubble">'
-                        f'{body}<div class="mivo-when">{when}</div>'
+                        f'{body}<div class="mivo-when">{when}{ticks}</div>'
                         f'</div></div>',
                         unsafe_allow_html=True)
                     if msg["type"] == "file":
@@ -1225,6 +1356,7 @@ with tab_chat:
                             key=f"download-{msg['id']}")
 
         render_conversation()
+        st.caption(t("ticks_legend"))
 
         with st.expander(t("send_files")):
             uploaded_files = st.file_uploader(
@@ -1292,56 +1424,65 @@ with tab_friends:
                                            name=target["username"])
                 st.rerun()
 
-    if incoming:
-        st.subheader(t("incoming"))
-        for req in incoming:
-            st.markdown(friend_row_html(req, req["email"]),
-                        unsafe_allow_html=True)
-            col_a, col_r = st.columns(2)
-            with col_a:
-                if st.button(t("accept", name=req["username"]),
-                             key=f"accept-{req['friendship_id']}",
-                             type="primary", use_container_width=True):
-                    db.respond_request(me["id"], req["friendship_id"], True)
-                    st.session_state.flash = t("now_friends",
-                                               name=req["username"])
+    @st.fragment(run_every=5)
+    def render_friend_lists():
+        # dati freschi dal database: le richieste in arrivo compaiono
+        # da sole, senza ricaricare la pagina
+        friends = db.friends(me["id"])
+        incoming = db.pending_incoming(me["id"])
+        outgoing = db.pending_outgoing(me["id"])
+        if incoming:
+            st.subheader(t("incoming"))
+            for req in incoming:
+                st.markdown(friend_row_html(req, req["email"]),
+                            unsafe_allow_html=True)
+                col_a, col_r = st.columns(2)
+                with col_a:
+                    if st.button(t("accept", name=req["username"]),
+                                 key=f"accept-{req['friendship_id']}",
+                                 type="primary", use_container_width=True):
+                        db.respond_request(me["id"], req["friendship_id"], True)
+                        st.session_state.flash = t("now_friends",
+                                                   name=req["username"])
+                        st.rerun()
+                with col_r:
+                    if st.button(t("reject", name=req["username"]),
+                                 key=f"reject-{req['friendship_id']}",
+                                 use_container_width=True):
+                        db.respond_request(me["id"], req["friendship_id"], False)
+                        st.rerun()
+
+        if outgoing:
+            st.subheader(t("outgoing"))
+            for req in outgoing:
+                st.markdown(friend_row_html(req, t("waiting")),
+                            unsafe_allow_html=True)
+                if st.button(t("cancel_request", name=req["username"]),
+                             key=f"cancel-{req['friendship_id']}"):
+                    db.remove_friendship(me["id"], req["friendship_id"])
                     st.rerun()
-            with col_r:
-                if st.button(t("reject", name=req["username"]),
-                             key=f"reject-{req['friendship_id']}",
+
+        st.subheader(t("your_friends", n=len(friends)))
+        if not friends:
+            st.caption(t("no_friends"))
+        for f in friends:
+            sub = t("online_now") if f["online"] else f["email"]
+            st.markdown(friend_row_html(f, sub), unsafe_allow_html=True)
+            col_chat, col_remove = st.columns(2)
+            with col_chat:
+                if st.button(t("chat_button", name=f["username"]),
+                             key=f"chat-{f['id']}", use_container_width=True):
+                    st.session_state.selected_friend_id = f["id"]
+                    st.session_state.flash = t("chat_ready", name=f["username"])
+                    st.rerun()
+            with col_remove:
+                if st.button(t("remove", name=f["username"]),
+                             key=f"remove-{f['friendship_id']}",
                              use_container_width=True):
-                    db.respond_request(me["id"], req["friendship_id"], False)
+                    db.remove_friendship(me["id"], f["friendship_id"])
                     st.rerun()
 
-    if outgoing:
-        st.subheader(t("outgoing"))
-        for req in outgoing:
-            st.markdown(friend_row_html(req, t("waiting")),
-                        unsafe_allow_html=True)
-            if st.button(t("cancel_request", name=req["username"]),
-                         key=f"cancel-{req['friendship_id']}"):
-                db.remove_friendship(me["id"], req["friendship_id"])
-                st.rerun()
-
-    st.subheader(t("your_friends", n=len(friends)))
-    if not friends:
-        st.caption(t("no_friends"))
-    for f in friends:
-        sub = t("online_now") if f["online"] else f["email"]
-        st.markdown(friend_row_html(f, sub), unsafe_allow_html=True)
-        col_chat, col_remove = st.columns(2)
-        with col_chat:
-            if st.button(t("chat_button", name=f["username"]),
-                         key=f"chat-{f['id']}", use_container_width=True):
-                st.session_state.selected_friend_id = f["id"]
-                st.session_state.flash = t("chat_ready", name=f["username"])
-                st.rerun()
-        with col_remove:
-            if st.button(t("remove", name=f["username"]),
-                         key=f"remove-{f['friendship_id']}",
-                         use_container_width=True):
-                db.remove_friendship(me["id"], f["friendship_id"])
-                st.rerun()
+    render_friend_lists()
 
 # ----------------------------------------------------------------------
 # Scheda Profilo e impostazioni
@@ -1354,6 +1495,25 @@ with tab_profile:
     st.caption(t("db_online_note") if db.is_postgres else t("db_local_note"))
 
     render_settings("profile")
+
+    st.subheader(t("profile_photo"))
+    photo = st.file_uploader(t("choose_photo"), type=["png", "jpg", "jpeg", "webp"],
+                             key="profile_photo_upload")
+    if photo is not None:
+        if photo.size > 2 * 1024 * 1024:
+            st.error(t("photo_too_big"))
+        elif st.button(t("save_photo"), type="primary", key="save_photo_button"):
+            mime = photo.type or "image/png"
+            db.set_avatar(me["id"], photo.getvalue(), mime)
+            st.session_state.user["avatar"] = photo.getvalue()
+            st.session_state.user["avatar_mime"] = mime
+            st.session_state.flash = t("photo_saved")
+            st.rerun()
+    if me.get("avatar") and st.button(t("remove_photo"), key="remove_photo_button"):
+        db.set_avatar(me["id"], None, None)
+        st.session_state.user["avatar"] = None
+        st.session_state.user["avatar_mime"] = None
+        st.rerun()
 
     st.subheader(t("change_password"))
     with st.form("change_password_form"):
