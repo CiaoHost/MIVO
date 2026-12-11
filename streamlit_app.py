@@ -505,6 +505,26 @@ def inject_css(theme="light"):
         }
         [data-baseweb="tab-highlight"] { display: none !important; }
         [data-baseweb="tab-border"] { display: none !important; }
+
+        /* Pillola piu' stretta e lunga, segue la scritta */
+        [data-testid="stRadio"] > div { border-radius: 20px; padding: 4px; }
+        [data-testid="stRadio"] label {
+            border-radius: 15px; padding: 6px 12px;
+        }
+        [data-testid="stTabs"] [data-baseweb="tab-list"] {
+            border-radius: 20px; padding: 4px; width: fit-content; max-width: 100%;
+        }
+        [data-testid="stTabs"] [data-baseweb="tab"] {
+            border-radius: 15px !important; padding: 6px 30px !important;
+            height: auto !important;
+        }
+        [data-testid="stTabs"] [aria-selected="true"] {
+            border-radius: 15px !important;
+        }
+        @media (max-width: 700px) {
+            [data-testid="stTabs"] [data-baseweb="tab"] { padding: 6px 20px !important; }
+            [data-testid="stRadio"] label { padding: 6px 6px; }
+        }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
@@ -555,9 +575,30 @@ class MivoDB:
     def __init__(self):
         self.url = database_url()
         self.is_postgres = self.url.startswith(("postgres://", "postgresql://"))
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
+        self._migrating = False
+        self.sqlite_path = self._choose_sqlite_path()
         self._init_schema()
         self._seed_test_accounts()
+
+    def _choose_sqlite_path(self):
+        candidates = []
+        if os.environ.get("MIVO_DB_PATH"):
+            candidates.append(os.environ["MIVO_DB_PATH"])
+        candidates.append(str(BASE_DIR / "mivo.db"))
+        candidates.append(str(Path(tempfile.gettempdir()) / "mivo.db"))
+        for path in candidates:
+            try:
+                Path(path).parent.mkdir(parents=True, exist_ok=True)
+                probe = sqlite3.connect(path, timeout=5)
+                probe.execute("CREATE TABLE IF NOT EXISTS _mivo_probe (x INTEGER)")
+                probe.execute("DROP TABLE IF EXISTS _mivo_probe")
+                probe.commit()
+                probe.close()
+                return path
+            except Exception:
+                continue
+        return candidates[-1]
 
     # --- connessione / esecuzione ---
     def _connect(self):
@@ -567,13 +608,7 @@ class MivoDB:
 
             return psycopg.connect(self.url, row_factory=dict_row,
                                    connect_timeout=15)
-        path = os.environ.get("MIVO_DB_PATH") or str(BASE_DIR / "mivo.db")
-        try:
-            Path(path).parent.mkdir(parents=True, exist_ok=True)
-            Path(path).touch(exist_ok=True)
-        except OSError:
-            path = str(Path(tempfile.gettempdir()) / "mivo.db")
-        conn = sqlite3.connect(path, timeout=30)
+        conn = sqlite3.connect(self.sqlite_path, timeout=30)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=DELETE")
         conn.execute("PRAGMA busy_timeout=30000")
@@ -602,6 +637,23 @@ class MivoDB:
                 except sqlite3.OperationalError as exc:
                     last_error = exc
                     message = str(exc).lower()
+                    if "readonly" in message or "read-only" in message:
+                        self.sqlite_path = str(
+                            Path(tempfile.gettempdir()) / "mivo.db")
+                        if not self._migrating:
+                            self._migrating = True
+                            try:
+                                self._init_schema()
+                            finally:
+                                self._migrating = False
+                        continue
+                    if "no such" in message and not self._migrating:
+                        self._migrating = True
+                        try:
+                            self._init_schema()
+                        finally:
+                            self._migrating = False
+                        continue
                     if "locked" not in message and "busy" not in message:
                         raise
                     time.sleep(0.4 * (attempt + 1))
@@ -695,6 +747,28 @@ class MivoDB:
                          hash_secret(secrets.token_hex(16)), now, now))
                 except Exception:
                     pass
+        # foto predefinita admin dal logo, solo se non ne hanno una loro:
+        # cosi' dopo un azzeramento del database non restano senza foto
+        try:
+            for username in ("admin1", "admin2"):
+                # foto permanente dalla repository: foto_admin1.png / .jpg
+                photo_path = next(
+                    (BASE_DIR / f"foto_{username}{ext}"
+                     for ext in (".png", ".jpg", ".jpeg", ".webp")
+                     if (BASE_DIR / f"foto_{username}{ext}").exists()), None)
+                if photo_path:
+                    mime = {".png": "image/png", ".jpg": "image/jpeg",
+                            ".jpeg": "image/jpeg", ".webp": "image/webp"}[
+                                photo_path.suffix.lower()]
+                    self.set_avatar(username, photo_path.read_bytes(), mime)
+                elif LOGO_PATH.exists():
+                    row = self._run("SELECT avatar FROM users WHERE id = ?",
+                                    (username,), "one")
+                    if row and not row.get("avatar"):
+                        self.set_avatar(username, LOGO_PATH.read_bytes(),
+                                        "image/png")
+        except Exception:
+            pass
         rel = self.relationship("admin1", "admin2")
         if not rel:
             try:
@@ -976,7 +1050,7 @@ class MivoDB:
 
 
 @st.cache_resource
-def get_db(_version=7):
+def get_db(_version=8):
     # _version va alzata quando MivoDB guadagna nuovi metodi, altrimenti
     # Streamlit Cloud puo' riusare l'oggetto vecchio in cache
     return MivoDB()
@@ -1347,7 +1421,7 @@ for key, default in [("user", None), ("show_guide", False),
 
 inject_css(st.session_state.theme)
 try:
-    db = get_db(7)
+    db = get_db(8)
 except Exception:
     st.error(t("db_error"))
     st.stop()
