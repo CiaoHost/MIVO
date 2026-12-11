@@ -1,0 +1,63 @@
+MIVO su Streamlit - account, amici e database INTEGRATO
+========================================================
+
+Il database e' gia' dentro l'app: al primo avvio MIVO crea da
+solo il database (SQLite, file mivo.db) con le tabelle utenti,
+amicizie e messaggi. NON devi creare account su altri siti,
+NON devi comprare niente, NON devi incollare chiavi o codici.
+Registrati con email e password e usa l'app, fine.
+
+METTERLA ONLINE (GitHub + Streamlit, gratis)
+1. Crea un repository su https://github.com (nome es. mivo).
+2. Estrai lo zip, apri la cartella MIVO-Streamlit e carica su
+   GitHub i file che stanno DENTRO la cartella, NON la cartella:
+     streamlit_app.py        (obbligatorio)
+     requirements.txt        (obbligatorio)
+     README.md               (facoltativo)
+     .streamlit/config.toml  (facoltativo, e' solo il tema)
+3. Vai su https://share.streamlit.io, accedi con GitHub,
+   "Create app": repository mivo, branch main,
+   main file streamlit_app.py, scegli l'indirizzo e Deploy.
+   Niente Secrets da impostare: il database parte da solo.
+
+PROVARLA SUL TUO PC (Windows)
+Doppio clic su avvia.bat: installa le librerie e avvia MIVO.
+Oppure a mano:
+  py -m pip install -r requirements.txt
+  py -m streamlit run streamlit_app.py --server.fileWatcherType none
+(--server.fileWatcherType none evita un crash di watchdog su
+alcune installazioni Windows con Python 3.13: "TypeError:
+'handle' must be a _ThreadHandle".)
+Sul PC gli account restano salvati nel file mivo.db accanto
+all'app, per sempre (finche' non cancelli quel file).
+
+USARLA
+1. "Registrati": nome utente, email, password. SALVA il codice
+   di recupero che ti mostra: serve se dimentichi la password.
+2. I tuoi amici si registrano allo stesso modo.
+3. Scheda "Amici": cerca l'amico per email o nome utente,
+   invia la richiesta, lui la accetta. Poi chattate e vi
+   mandate file (qualsiasi tipo, max 50 MB) dalla scheda Chat.
+4. Lingua e tema: italiano e tema chiaro di partenza; da
+   "Impostazioni" puoi passare a inglese e tema scuro, e le
+   scelte si salvano nel tuo account.
+
+DA SAPERE (onesto)
+- Password salvate solo come hash con sale (PBKDF2), mai in
+  chiaro nel database.
+- L'email non viene verificata (niente email di conferma):
+  per la password dimenticata c'e' il codice di recupero.
+- Nuovi messaggi ogni 2 secondi (aggiornamento automatico).
+- Se ricarichi la pagina devi riaccedere con email e password.
+- IMPORTANTE su Streamlit Cloud gratuito: il disco dell'app e'
+  temporaneo. Finche' l'app resta accesa account e messaggi
+  ci sono, ma quando Streamlit la riavvia o la aggiorni, il
+  database integrato riparte vuoto e bisogna registrarsi di
+  nuovo. E' il prezzo del "non voglio fare niente": per un
+  database online permanente servirebbe un servizio esterno
+  gratuito (es. Neon) con un tuo account, che l'app supporta
+  gia' tramite DATABASE_URL nei Secrets, ma e' facoltativo.
+  Sul tuo PC invece il database e' permanente.
+- Se nessuno usa l'app per circa 12 ore, Streamlit gratuito
+  la mette in sleep: il primo che la riapre clicca per
+  risvegliarla.
