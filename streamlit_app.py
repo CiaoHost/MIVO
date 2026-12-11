@@ -561,6 +561,21 @@ def inject_css(theme="light"):
         [data-testid="stTabs"] button[role="tab"]:focus-visible {
             outline: none !important;
         }
+
+        /* niente pallini radio nella navigazione */
+        [data-testid="stRadio"] label input {
+            position: absolute !important; opacity: 0 !important;
+            width: 0 !important; height: 0 !important; pointer-events: none !important;
+        }
+        [data-testid="stRadio"] label > div:has(> input) { display: none !important; }
+
+        /* via tutti i pallini radio, rossi e non */
+        [data-testid="stRadio"] label svg,
+        [data-testid="stRadio"] label > div:first-of-type,
+        [data-testid="stRadio"] [data-baseweb="radio"] > div:first-child {
+            display: none !important; width: 0 !important; height: 0 !important;
+            opacity: 0 !important; visibility: hidden !important;
+        }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
         }
@@ -1488,8 +1503,10 @@ if not st.session_state.user:
         </div>
         """)
 
-    tab_login, tab_register = st.tabs([t("login_tab"), t("register_tab")])
-    with tab_login:
+    auth_labels = [t("login_tab"), t("register_tab")]
+    auth_choice = st.radio("MIVO", auth_labels, horizontal=True,
+                           label_visibility="collapsed", key="auth_nav")
+    if auth_labels.index(auth_choice) == 0:
         with st.form("login_form"):
             email = st.text_input(t("email"), key="login_email",
                                   placeholder="tu@email.it")
@@ -1545,7 +1562,7 @@ if not st.session_state.user:
                 else:
                     st.error(err_text(result))
 
-    with tab_register:
+    else:
         with st.form("register_form"):
             username = st.text_input(t("username"), max_chars=30,
                                      key="reg_username",
